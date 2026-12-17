@@ -134,3 +134,43 @@ def test_acceptance_quick():
     from model.evaluate import evaluate, summarize
     ok, _, acc = summarize(evaluate(quick=True))
     assert ok, {k: v for k, v in acc.items() if not v[0]}
+
+
+# ------------------------------------------------------------- VAD pre-roll (Phase 4)
+def test_ulaw_vectorized_equals_reference_everywhere():
+    from model.vad import ulaw_encode, ulaw_encode_np
+    xs = np.arange(-32768, 32768)
+    assert np.array_equal(ulaw_encode_np(xs), np.array([ulaw_encode(int(v)) for v in xs]))
+
+
+def test_ulaw_known_codes_and_roundtrip():
+    from model.vad import ulaw_decode, ulaw_encode
+    assert [ulaw_encode(v) for v in (0, 1, -1, 32767, -32768)] == [0xFF, 0xFF, 0x7F, 0x80, 0x00]
+    for v in range(-32768, 32768, 37):
+        assert abs(ulaw_decode(ulaw_encode(v)) - v) <= max(abs(v) * 0.032, 8)
+
+
+@pytest.mark.parametrize("ulaw", [True, False])
+@pytest.mark.parametrize("size", [4, 12, 100, 8192, 8195])
+def test_ring_fast_equals_reference(ulaw, size):
+    import random
+    from model.vad import PrerollRing
+    rng = random.Random(size)
+    x = np.array([rng.randint(-32768, 32767) for _ in range(2000)])
+    r1, r2 = PrerollRing(size=size, ulaw=ulaw), PrerollRing(size=size, ulaw=ulaw)
+    ptrs, i = [], 0
+    while i < len(x):
+        n = rng.randint(1, 300)
+        ptrs += list(r1.push(x[i:i + n]))
+        i += n
+    assert ptrs == r2.push_ref(x)
+    assert (r1.mem, r1.chk, r1.n_writes, r1.wraps, r1.wptr) == (r2.mem, r2.chk, r2.n_writes, r2.wraps, r2.wptr)
+
+
+def test_run_system_onset_pointer():
+    from model.vad import PrerollRing, run_system
+    d = ga.scene(seed=3, noise_kind="white", snr_db=20, n_bursts=3)
+    frames, ring = run_system(d["pcm"], ring=PrerollRing(size=8192))
+    ons = [f for f in frames if f["onset"]]
+    assert len(ons) >= 3 and all(f["onset_ptr"] == f["wptr"] for f in ons)
+    assert frames[-1]["wptr"] == ((len(frames) * 256) % 8192)
