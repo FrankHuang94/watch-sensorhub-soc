@@ -24,7 +24,7 @@ package user_pkg;
   // Recommended: place subordinates at 4KB boundaries (32'hXXXX_X000)
 
   /// Enum with user domain demultiplexer subordinate idxs (WSH-1 blocks, docs/regmap.md)
-  typedef enum bit [4:0]  {
+  typedef enum bit [3:0]  {   // 4 bits = croc_pkg::addr_map_rule_t idx width
     UserError  = 0,
     UserClkctl = 1,
     UserPinmux = 2,

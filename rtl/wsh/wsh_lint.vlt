@@ -10,3 +10,6 @@ lint_off -file "*rtl/common_cells/*"
 // Every block sees the full 32-bit write data/mask bus; most registers use only some bits.
 lint_off -rule UNUSEDSIGNAL -file "*rtl/wsh/*" -match "*reg_wmask_i*"
 lint_off -rule UNUSEDSIGNAL -file "*rtl/wsh/*" -match "*reg_wdata_i*"
+// Croc's style leaves unused outputs of library cells (addr_decode, rstgen) unconnected on purpose.
+lint_off -rule PINCONNECTEMPTY -file "*rtl/user_domain.sv"
+lint_off -rule PINCONNECTEMPTY -file "*rtl/croc_soc.sv"

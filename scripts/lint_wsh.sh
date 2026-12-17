@@ -22,4 +22,13 @@ for m in "${MODS[@]}"; do
         rtl/common_cells/fifo_v3.sv $extra $f --top-module "$m" 2>&1 | grep -E "^%(Warning|Error)")
   if [[ -n "$out" ]]; then echo "FAIL $m"; echo "$out" | head -20; rc=1; else echo "PASS $m"; fi
 done
+# Integration: our files inside the full SoC (Croc's own files keep Croc's lint status)
+if [[ $# -eq 0 ]]; then
+  (cd verilator && ./run_verilator.sh --flist >/dev/null 2>&1)
+  out=$(cd verilator && verilator --lint-only -Wall -Wno-fatal -f croc_rtl.f ../rtl/wsh/wsh_lint.vlt \
+        --top-module croc_soc 2>&1 | grep -E "^%(Warning|Error)" |
+        grep -E "rtl/(wsh/|user_domain|user_pkg|croc_soc|test/wsh_)")
+  if [[ -n "$out" ]]; then echo "FAIL soc-integration"; echo "$out" | head -20; rc=1
+  else echo "PASS soc-integration (user_domain, user_pkg, croc_soc in croc_soc)"; fi
+fi
 exit $rc

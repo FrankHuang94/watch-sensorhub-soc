@@ -96,7 +96,7 @@ flowchart LR
 | `0x0000_0000`-`0x0FFF_FFFF` | | Croc peripherals (debug, boot ROM, CLINT, SoC ctrl, UART, GPIO, timer); unchanged |
 | `0x1000_0000`-`0x1000_1FFF` | 8 KiB | SRAM bank 0: code, data, stack |
 | `0x1000_2000`-`0x1000_3FFF` | 8 KiB | SRAM bank 1: VAD pre-roll ring (default) |
-| `0x2000_0000`-`0x2000_0FFF` | 4 KiB | Croc user ROM (kept) |
+| `0x2000_0000`-`0x2000_0FFF` | 4 KiB | unmapped (OBI error; Croc's placeholder) |
 | `0x2000_1000` | 4 KiB | CLKCTL |
 | `0x2000_2000` | 4 KiB | PINMUX (incl. host wake) |
 | `0x2000_3000` | 4 KiB | AON timer + watchdog |
