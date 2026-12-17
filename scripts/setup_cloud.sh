@@ -57,6 +57,7 @@ APT_PKGS=(
   libqt6core6t64 libqt6gui6t64 libqt6widgets6t64 libqt6network6t64 libqt6core5compat6
   libqt6multimedia6 libqt6printsupport6t64 libqt6sql6t64 libqt6svg6 libqt6uitools6
   libqt6xml6t64 libgit2-1.7 libruby3.2
+  python3-tk                       # KLayout embeds Python 3.12; IHP PyCell API imports tkinter
   z3 boolector                     # extra SMT solvers for SymbiYosys (yices ships with yosys)
 )
 
@@ -180,6 +181,10 @@ step_python() {
 step_pdk() {     # needs the repo: KLayout tech submodules + downloaded GDS
   git -C "$REPO" submodule update --init --depth 1 --jobs 2 \
       ihp13/sg13cmos5l ihp13/sg13g2 || return 1
+  # nested: the seal-ring generator imports cni from pycell4klayout-api
+  git -C "$REPO/ihp13/sg13g2" submodule update --init --depth 1 \
+      ihp-sg13g2/libs.tech/klayout/python/pycell4klayout-api \
+      ihp-sg13g2/libs.tech/klayout/python/pypreprocessor || return 1
   (cd "$REPO" && scripts/download_gds.sh)
 }
 
@@ -261,7 +266,8 @@ do_check() {
   ver py-pkgs    python3 -c 'import cocotb, numpy, scipy, klayout.db as k; print("cocotb", cocotb.__version__, "numpy", numpy.__version__, "scipy", scipy.__version__, "klayout.db", k.__version__ if hasattr(k,"__version__") else "ok")'
   if [[ -n "$REPO" ]]; then
     local sub=OK g
-    for g in ihp13/sg13cmos5l/libs.tech/klayout/tech/drc/run_drc.py ihp13/sg13g2/ihp-sg13g2/libs.tech/klayout; do
+    for g in ihp13/sg13cmos5l/libs.tech/klayout/tech/drc/run_drc.py ihp13/sg13g2/ihp-sg13g2/libs.tech/klayout \
+             ihp13/sg13g2/ihp-sg13g2/libs.tech/klayout/python/pycell4klayout-api/source/python/cni; do
       [[ -e "$REPO/$g" ]] || sub=MISSING
     done
     printf "  %-12s %s\n" "pdk-klayout" "$sub (ihp13 submodules)"; [[ $sub == OK ]] || BAD=1
