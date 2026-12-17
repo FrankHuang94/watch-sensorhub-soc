@@ -13,7 +13,9 @@ ENTRY(_start)
 MEMORY
 {
 	/* unified on-chip SRAM region used for all code and data */
-	SRAM (rwxail) : ORIGIN = 0x10000000, LENGTH = 4K
+	/* WSH-1: SRAM bank 0 (8 KiB) holds code, data and stack; bank 1 (0x10002000)
+	   is reserved for the VAD audio pre-roll ring (ADR 0002) */
+	SRAM (rwxail) : ORIGIN = 0x10000000, LENGTH = 8K
 }
 
 PHDRS

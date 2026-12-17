@@ -4,10 +4,14 @@
 //
 // Authors:
 // - Philippe Sauter <phsauter@iis.ee.ethz.ch>
+// - WSH-1 contributors (sensor-hub blocks, 2026)
+//
+// WSH-1 user domain: the sensor-hub peripherals (docs/01-spec.md) behind an
+// OBI demultiplexer, each with a small OBI -> register-bus adapter.
 
 module user_domain import user_pkg::*; import croc_pkg::*; #(
   parameter int unsigned GpioCount = 16,
-  parameter int unsigned NumExternalIrqs = 4
+  parameter int unsigned NumExternalIrqs = 6
 ) (
   input  logic      clk_i,
   input  logic      ref_clk_i,
@@ -21,50 +25,29 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
   input  mgr_obi_rsp_t user_mgr_obi_rsp_i,
 
   input  logic [      GpioCount-1:0] gpio_in_sync_i, // synchronized GPIO inputs
-  output logic [NumExternalIrqs-1:0] interrupts_o    // interrupts to core
+  input  logic [      GpioCount-1:0] gpio_o_i,       // Croc GPIO block outputs ...
+  input  logic [      GpioCount-1:0] gpio_oe_i,      // ... and output enables
+  output logic [      GpioCount-1:0] gpio_o,         // to the pads (after the WSH pinmux)
+  output logic [      GpioCount-1:0] gpio_oe_o,
+  output logic [NumExternalIrqs-1:0] interrupts_o,   // interrupts to core (fast IRQ 4+)
+  output logic                       wdt_bite_o      // watchdog reset request
 );
 
-  assign interrupts_o = '0;
+  localparam int unsigned PinSpiMiso = 22;
+  localparam int unsigned PinI2sSd   = 27;
 
-
-  //////////////////////
-  // User Manager MUX //
-  /////////////////////
-
-  // No manager so we don't need a obi_mux module and just terminate the request properly
+  // ref_clk_i (32 kHz) and the manager port's response are unused until the
+  // VAD ring writer (Phase 4) masters the bus.
+  logic unused;
+  assign unused = ref_clk_i ^ (|user_mgr_obi_rsp_i);
   assign user_mgr_obi_req_o = '0;
-
 
   ////////////////////////////
   // User Subordinate DEMUX //
   ////////////////////////////
 
-  // ----------------------------------------------------------------------------------------------
-  // User Subordinate Buses
-  // ----------------------------------------------------------------------------------------------
-
-  // collection of signals from the demultiplexer
   sbr_obi_req_t [NumDemuxSbr-1:0] all_user_sbr_obi_req;
   sbr_obi_rsp_t [NumDemuxSbr-1:0] all_user_sbr_obi_rsp;
-
-  // Error Subordinate Bus
-  sbr_obi_req_t user_error_obi_req;
-  sbr_obi_rsp_t user_error_obi_rsp;
-
-  // OBI bus to your design
-  sbr_obi_req_t user_design_obi_req;
-  sbr_obi_rsp_t user_design_obi_rsp;
-
-  // Fanout into more readable signals
-  assign user_error_obi_req               = all_user_sbr_obi_req[UserError];
-  assign all_user_sbr_obi_rsp[UserError]  = user_error_obi_rsp;
-  assign user_design_obi_req              = all_user_sbr_obi_req[UserDesign];
-  assign all_user_sbr_obi_rsp[UserDesign] = user_design_obi_rsp;
-
-
-  //-----------------------------------------------------------------------------------------------
-  // Demultiplex to User Subordinates according to address map
-  //-----------------------------------------------------------------------------------------------
 
   logic [cf_math_pkg::idx_width(NumDemuxSbr)-1:0] user_idx;
 
@@ -93,38 +76,14 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
   ) i_obi_demux (
     .clk_i,
     .rst_ni,
-
     .sbr_port_select_i ( user_idx             ),
     .sbr_port_req_i    ( user_sbr_obi_req_i   ),
     .sbr_port_rsp_o    ( user_sbr_obi_rsp_o   ),
-
     .mgr_ports_req_o   ( all_user_sbr_obi_req ),
     .mgr_ports_rsp_i   ( all_user_sbr_obi_rsp )
   );
 
-
-//-------------------------------------------------------------------------------------------------
-// User Subordinates
-//-------------------------------------------------------------------------------------------------
-
-  ///////////////////////////////////
-  // Replace this with your Design //
-  ///////////////////////////////////
-  obi_err_sbr #(
-    .ObiCfg      ( SbrObiCfg     ),
-    .obi_req_t   ( sbr_obi_req_t ),
-    .obi_rsp_t   ( sbr_obi_rsp_t ),
-    .NumMaxTrans ( 1             ),
-    .RspData     ( 32'hBADCAB1E  )
-  ) i_your_design_goes_here (
-    .clk_i,
-    .rst_ni,
-    .testmode_i ( testmode_i          ),
-    .obi_req_i  ( user_design_obi_req ),
-    .obi_rsp_o  ( user_design_obi_rsp )
-  );
-
-  // Error Subordinate
+  // Error subordinate: unmapped user-domain addresses
   obi_err_sbr #(
     .ObiCfg      ( SbrObiCfg     ),
     .obi_req_t   ( sbr_obi_req_t ),
@@ -134,9 +93,155 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
   ) i_user_err (
     .clk_i,
     .rst_ni,
-    .testmode_i ( testmode_i         ),
-    .obi_req_i  ( user_error_obi_req ),
-    .obi_rsp_o  ( user_error_obi_rsp )
+    .testmode_i ( testmode_i                      ),
+    .obi_req_i  ( all_user_sbr_obi_req[UserError] ),
+    .obi_rsp_o  ( all_user_sbr_obi_rsp[UserError] )
   );
+
+  ///////////////////////////////
+  // Register buses (adapters) //
+  ///////////////////////////////
+
+  localparam int unsigned NumRegs = NumDemuxSbr - 1;   // one per WSH block, index = enum - 1
+  logic [NumRegs-1:0]       r_req, r_we, r_err;
+  logic [NumRegs-1:0][11:0] r_addr;
+  logic [NumRegs-1:0][31:0] r_wdata, r_wmask, r_rdata;
+
+  for (genvar i = 0; i < NumRegs; i++) begin : gen_reg_if
+    wsh_obi_reg #(
+      .obi_req_t ( sbr_obi_req_t ),
+      .obi_rsp_t ( sbr_obi_rsp_t )
+    ) i_obi_reg (
+      .clk_i,
+      .rst_ni,
+      .obi_req_i   ( all_user_sbr_obi_req[i+1] ),
+      .obi_rsp_o   ( all_user_sbr_obi_rsp[i+1] ),
+      .reg_req_o   ( r_req[i]   ),
+      .reg_we_o    ( r_we[i]    ),
+      .reg_addr_o  ( r_addr[i]  ),
+      .reg_wdata_o ( r_wdata[i] ),
+      .reg_wmask_o ( r_wmask[i] ),
+      .reg_rdata_i ( r_rdata[i] ),
+      .reg_err_i   ( r_err[i]   )
+    );
+  end
+
+  `define WSH_REG_PORTS(IDX) \
+    .reg_req_i   ( r_req  [IDX-1] ), .reg_we_i    ( r_we   [IDX-1] ), \
+    .reg_addr_i  ( r_addr [IDX-1] ), .reg_wdata_i ( r_wdata[IDX-1] ), \
+    .reg_wmask_i ( r_wmask[IDX-1] ), .reg_rdata_o ( r_rdata[IDX-1] ), \
+    .reg_err_o   ( r_err  [IDX-1] )
+
+  ////////////////
+  // WSH blocks //
+  ////////////////
+
+  logic       clk_spi, clk_se, clk_i2s, clk_vad;
+  logic [4:0] soft_rst;
+
+  wsh_clkctl i_clkctl (
+    .clk_i,
+    .rst_ni,
+    .testmode_i,
+    `WSH_REG_PORTS(UserClkctl),
+    .clk_spi_o  ( clk_spi  ),
+    .clk_se_o   ( clk_se   ),
+    .clk_i2s_o  ( clk_i2s  ),
+    .clk_vad_o  ( clk_vad  ),
+    .soft_rst_o ( soft_rst )
+  );
+
+  logic tick0, tick1, aon_irq, wdt_bark;
+  wsh_aon_timer i_aon (
+    .clk_i,
+    .rst_ni,
+    .clear_i    ( soft_rst[1] ),
+    `WSH_REG_PORTS(UserAon),
+    .tick0_o    ( tick0       ),
+    .tick1_o    ( tick1       ),
+    .irq_o      ( aon_irq     ),
+    .wdt_bark_o ( wdt_bark    ),
+    .wdt_bite_o ( wdt_bite_o  )
+  );
+
+  logic        spi_sck, spi_mosi, spi_cs0_n, spi_cs1_n, spi_irq;
+  logic        imu_valid, ppg_valid;
+  logic [15:0] imu_x, imu_y, imu_z, ppg_sample;
+  wsh_spi_host i_spi (
+    .clk_i        ( clk_spi     ),
+    .rst_ni,
+    .clear_i      ( soft_rst[0] ),
+    `WSH_REG_PORTS(UserSpi),
+    .tick0_i      ( tick0       ),
+    .tick1_i      ( tick1       ),
+    .sck_o        ( spi_sck     ),
+    .mosi_o       ( spi_mosi    ),
+    .cs0_n_o      ( spi_cs0_n   ),
+    .cs1_n_o      ( spi_cs1_n   ),
+    .miso_i       ( gpio_in_sync_i[PinSpiMiso] ),
+    .imu_valid_o  ( imu_valid   ),
+    .imu_x_o      ( imu_x       ),
+    .imu_y_o      ( imu_y       ),
+    .imu_z_o      ( imu_z       ),
+    .ppg_valid_o  ( ppg_valid   ),
+    .ppg_sample_o ( ppg_sample  ),
+    .irq_o        ( spi_irq     )
+  );
+
+  logic        i2s_sck, i2s_ws, i2s_irq, pcm_valid;
+  logic [15:0] pcm;
+  wsh_i2s_rx i_i2s (
+    .clk_i       ( clk_i2s     ),
+    .rst_ni,
+    .clear_i     ( soft_rst[3] ),
+    `WSH_REG_PORTS(UserI2s),
+    .sck_o       ( i2s_sck     ),
+    .ws_o        ( i2s_ws      ),
+    .sd_i        ( gpio_in_sync_i[PinI2sSd] ),
+    .pcm_valid_o ( pcm_valid   ),
+    .pcm_o       ( pcm         ),
+    .irq_o       ( i2s_irq     )
+  );
+
+  // Signal engine (Phase 3) and VAD (Phase 4) consumers are not present yet.
+  logic unused_streams;
+  assign unused_streams = imu_valid ^ ppg_valid ^ pcm_valid ^ (|imu_x) ^ (|imu_y) ^ (|imu_z) ^
+                          (|ppg_sample) ^ (|pcm) ^ clk_se ^ clk_vad ^ soft_rst[2] ^ soft_rst[4];
+
+  logic host_wake;
+  wsh_pinmux #(
+    .GpioCount ( GpioCount )
+  ) i_pinmux (
+    .clk_i,
+    .rst_ni,
+    .clear_i     ( 1'b0 ),
+    `WSH_REG_PORTS(UserPinmux),
+    .gpio_o_i    ( gpio_o_i  ),
+    .gpio_oe_i   ( gpio_oe_i ),
+    .pad_o       ( gpio_o    ),
+    .pad_oe_o    ( gpio_oe_o ),
+    .spi_sck_i   ( spi_sck   ),
+    .spi_mosi_i  ( spi_mosi  ),
+    .spi_cs0_n_i ( spi_cs0_n ),
+    .spi_cs1_n_i ( spi_cs1_n ),
+    .i2s_sck_i   ( i2s_sck   ),
+    .i2s_ws_i    ( i2s_ws    ),
+    // [0] wrist raise [1] VAD onset [2] HR range [3] step goal [4] watchdog bark
+    .wake_evt_i  ( {wdt_bark, 4'b0000} ),
+    .host_wake_o ( host_wake )
+  );
+
+  `undef WSH_REG_PORTS
+
+  // Fast interrupt lines 4..9 (docs/regmap.md): AON, SPI, SE_IMU, SE_PPG, I2S, VAD
+  always_comb begin
+    interrupts_o    = '0;
+    interrupts_o[0] = aon_irq;
+    interrupts_o[1] = spi_irq;
+    interrupts_o[4] = i2s_irq;
+  end
+
+  logic unused_wake;
+  assign unused_wake = host_wake;
 
 endmodule

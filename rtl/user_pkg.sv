@@ -23,19 +23,25 @@ package user_pkg;
   // The base address of the user domain can be retrived from `croc_pkg::UserBaseAddr`
   // Recommended: place subordinates at 4KB boundaries (32'hXXXX_X000)
 
-  /// Enum with user domain demultiplexer subordinate idxs
+  /// Enum with user domain demultiplexer subordinate idxs (WSH-1 blocks, docs/regmap.md)
   typedef enum bit [4:0]  {
     UserError  = 0,
-    UserDesign = 1
+    UserClkctl = 1,
+    UserPinmux = 2,
+    UserAon    = 3,
+    UserSpi    = 4,
+    UserI2s    = 5
   } user_demux_outputs_e;
 
-  /// Address rules given to user domain demultiplexer (see croc_pkg.sv for examples)
-  localparam croc_pkg::addr_map_rule_t [0:0] UserAddrMap = '{
-    '{
-      idx:        UserDesign,
-      start_addr: croc_pkg::UserBaseAddr,
-      end_addr:   croc_pkg::UserBaseAddr + 32'h1000_0000
-    }
+  localparam int unsigned NumWshBlocks = 5;
+
+  /// Address rules given to user domain demultiplexer: one 4 KiB window per WSH block
+  localparam croc_pkg::addr_map_rule_t [NumWshBlocks-1:0] UserAddrMap = '{
+    '{ idx: UserClkctl, start_addr: wsh_regs_pkg::CLKCTL_BASE, end_addr: wsh_regs_pkg::CLKCTL_BASE + 32'h1000 },
+    '{ idx: UserPinmux, start_addr: wsh_regs_pkg::PINMUX_BASE, end_addr: wsh_regs_pkg::PINMUX_BASE + 32'h1000 },
+    '{ idx: UserAon,    start_addr: wsh_regs_pkg::AON_BASE,    end_addr: wsh_regs_pkg::AON_BASE    + 32'h1000 },
+    '{ idx: UserSpi,    start_addr: wsh_regs_pkg::SPI_BASE,    end_addr: wsh_regs_pkg::SPI_BASE    + 32'h1000 },
+    '{ idx: UserI2s,    start_addr: wsh_regs_pkg::I2S_BASE,    end_addr: wsh_regs_pkg::I2S_BASE    + 32'h1000 }
   };
   // All addresses outside the defined address rules go to the error subordinate
 

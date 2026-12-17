@@ -32,6 +32,7 @@ sources:
       - ihp13/tc_sram_impl.sv
 
   - rtl/croc_pkg.sv
+  - rtl/wsh/wsh_regs_pkg.sv   # WSH-1 register map (generated from docs/regmap.yml)
   - rtl/user_pkg.sv
   - rtl/soc_ctrl/soc_ctrl_regs_pkg.sv
   - rtl/gpio/gpio_reg_pkg.sv
@@ -50,6 +51,13 @@ sources:
       - rtl/gpio/gpio.sv
       - rtl/clint/clint.sv
       - rtl/obi_timer/obi_timer.sv
+      # WSH-1 sensor-hub blocks
+      - rtl/wsh/wsh_obi_reg.sv
+      - rtl/wsh/wsh_clkctl.sv
+      - rtl/wsh/wsh_pinmux.sv
+      - rtl/wsh/wsh_aon_timer.sv
+      - rtl/wsh/wsh_spi_host.sv
+      - rtl/wsh/wsh_i2s_rx.sv
       # Level 2
       - rtl/croc_domain.sv
       - rtl/user_domain.sv
@@ -71,6 +79,8 @@ sources:
     files:
       - rtl/test/tb_croc_pkg.sv
       - rtl/test/croc_vip.sv
+      - rtl/test/wsh_spi_dev_model.sv
+      - rtl/test/wsh_i2s_mic_model.sv
       - rtl/test/tb_croc_soc.sv
 
   - target: any(genesys2, basys3)

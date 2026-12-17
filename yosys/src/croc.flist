@@ -162,6 +162,7 @@
 ../ihp13/tc_clk.sv
 ../ihp13/tc_sram_impl.sv
 ../rtl/croc_pkg.sv
+../rtl/wsh/wsh_regs_pkg.sv
 ../rtl/user_pkg.sv
 ../rtl/soc_ctrl/soc_ctrl_regs_pkg.sv
 ../rtl/gpio/gpio_reg_pkg.sv
@@ -174,6 +175,12 @@
 ../rtl/gpio/gpio.sv
 ../rtl/clint/clint.sv
 ../rtl/obi_timer/obi_timer.sv
+../rtl/wsh/wsh_obi_reg.sv
+../rtl/wsh/wsh_clkctl.sv
+../rtl/wsh/wsh_pinmux.sv
+../rtl/wsh/wsh_aon_timer.sv
+../rtl/wsh/wsh_spi_host.sv
+../rtl/wsh/wsh_i2s_rx.sv
 ../rtl/croc_domain.sv
 ../rtl/user_domain.sv
 ../rtl/croc_soc.sv
