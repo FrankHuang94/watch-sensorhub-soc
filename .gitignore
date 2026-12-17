@@ -12,7 +12,7 @@
 /.llamaconfig
 /tmp
 /calibre
-/docs
+# /docs  (ETH cockpit output; un-ignored for WSH-1: docs/ holds project documentation)
 __pycache__/
 *.pyc
 /technology
