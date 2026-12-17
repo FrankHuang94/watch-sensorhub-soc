@@ -25,7 +25,8 @@ from model.evaluate import suites  # noqa: E402
 from model.vad import FRAME, PrerollRing, VadModel, VadParams, run_system  # noqa: E402
 
 QUICK = os.environ.get("WSH_VAD_QUICK", "0") == "1"
-VEC = ROOT / "build/vad_vectors"
+SHARD = os.environ.get("WSH_VAD_SHARD")          # "k/n": run traces i % n == k (full suite on n CPUs)
+VEC = ROOT / ("build/vad_vectors_quick" if QUICK else "build/vad_vectors")
 RING_BASE = 0x10002000
 FIELDS = ("energy", "L", "nf", "speech", "active", "onset", "wptr", "onset_ptr")
 
@@ -156,9 +157,10 @@ async def test_bit_exact_all_audio_traces(dut):
     man = json.loads((VEC / "manifest.json").read_text())
     if os.environ.get("WSH_VAD_ONLY"):
         man = [t for t in man if t["i"] in map(int, os.environ["WSH_VAD_ONLY"].split(","))]
+    if SHARD:
+        k, n = map(int, SHARD.split("/"))
+        man = [t for t in man if t["i"] % n == k]
     tot_s = tot_f = tot_w = 0
-    det = {}
-    fa = []
     for t in man:
         await soft_reset(dut)
         c = t["cfg"]
@@ -181,31 +183,42 @@ async def test_bit_exact_all_audio_traces(dut):
         assert int(dut.wchk_o.value) == r["chk"], f"{name}: write checksum differs"
         assert await bus.read(R["VAD_RING_WPTR"]) == r["wptr"], name
         assert await bus.read(R["VAD_ONSET_COUNT"]) == t["n_onsets"], name
+        # the RTL's own onsets, for the accuracy metrics (aggregate() below)
+        (VEC / f"rtl_{t['i']}.json").write_text(json.dumps({"onset_frames": chk.onset_frames}))
         tot_s += t["n"]
         tot_f += chk.k
         tot_w += r["n_writes"]
-        # accuracy from the RTL's own onsets (same definitions as model/evaluate.py)
-        on_t = np.array([(k + 1) * FRAME / 16000 for k in chk.onset_frames])
+        cocotb.log.info(f"{name}: bit-exact, {chk.k} frames, {r['n_writes']} ring writes, "
+                        f"{len(chk.onset_frames)} onsets ({'ulaw' if c['ulaw'] else 'pcm16'}, size {c['size']}, "
+                        f"period {c['period']}, stall {c['stall']})")
+    cocotb.log.info(f"TOTAL bit-exact: {len(man)} traces, {tot_s} samples, {tot_f} frames, {tot_w} ring writes")
+    if SHARD or os.environ.get("WSH_VAD_ONLY"):
+        return                       # sharded full run: python3 tb/cocotb/vad/test_vad.py --aggregate
+    hi_min, fa_max, txt = aggregate(man)
+    cocotb.log.info(txt)
+    assert hi_min >= 95.0 and fa_max < 1.0
+
+
+def aggregate(man):
+    """Onset detection (>= 10 dB SNR, within the 500 ms window) and false
+    triggers per minute of noise, from the RTL's onsets; same definitions as
+    model/evaluate.py."""
+    det, fa = {}, []
+    for t in man:
+        frames = json.loads((VEC / f"rtl_{t['i']}.json").read_text())["onset_frames"]
+        on_t = np.array([(k + 1) * FRAME / 16000 for k in frames])
         if t["kind"] == "scene":
-            kind, snr = name.split("@")[0], int(name.split("@")[1].split("dB")[0])
+            kind, snr = t["name"].split("@")[0], int(t["name"].split("@")[1].split("dB")[0])
             hits = [bool(np.any((on_t >= a - 0.05) & (on_t <= min(a + 0.5, b))))
                     for a, b in zip(t["onsets"], t["offsets"])]
             det.setdefault((kind, snr), []).extend(hits)
         else:
             fa.append(len(on_t) / (t["n"] / 16000 / 60))
-        cocotb.log.info(f"{name}: bit-exact, {chk.k} frames, {r['n_writes']} ring writes, "
-                        f"{len(on_t)} onsets ({'ulaw' if c['ulaw'] else 'pcm16'}, size {c['size']}, "
-                        f"period {c['period']}, stall {c['stall']})")
     hi = {k: 100 * np.mean(v) for k, v in det.items() if k[1] >= 10}
-    cocotb.log.info(f"TOTAL bit-exact: {len(man)} traces, {tot_s} samples, {tot_f} frames, {tot_w} ring writes")
-    if not hi or not fa:
-        return
-    cocotb.log.info(f"RTL accuracy: onset detection at >=10 dB min {min(hi.values()):.1f} % "
-                    f"({ {f'{k[0]}@{k[1]}': round(v, 1) for k, v in sorted(hi.items())} }); "
-                    f"false triggers on noise max {max(fa):.2f}/min")
-    if os.environ.get("WSH_VAD_ONLY"):
-        return
-    assert min(hi.values()) >= 95.0 and max(fa) < 1.0
+    per = {f"{k[0]}@{k[1]}dB": round(float(100 * np.mean(v)), 1) for k, v in sorted(det.items())}
+    txt = (f"RTL accuracy over {len(man)} traces: onset detection at >=10 dB min {min(hi.values()):.1f} %, "
+           f"false triggers on noise max {max(fa):.2f}/min; detection per scene {per}")
+    return min(hi.values()), max(fa), txt
 
 
 @cocotb.test()
@@ -391,7 +404,8 @@ async def test_threshold_change_mid_stream(dut):
 
 
 def test_vad():
-    build_vectors()
+    if not (os.environ.get("WSH_VAD_NOGEN") and (VEC / "manifest.json").exists()):
+        build_vectors()
     try:
         run("tb_vad", "test_vad", ["rtl/wsh/wsh_vad.sv", "tb/cocotb/vad/tb_vad.sv"], HERE,
             extra_args=["--public-flat-rw", "-Wno-UNUSEDSIGNAL", "-Wno-UNDRIVEN"] +
@@ -399,5 +413,13 @@ def test_vad():
             (["-DWLOG"] if os.environ.get("WSH_VAD_WLOG") else []),
             parameters={"VecDir": f'"{VEC}"'})
     finally:
-        for f in VEC.glob("vec_*.bin"):
-            f.unlink()
+        if not SHARD:
+            for f in VEC.glob("vec_*.bin"):
+                f.unlink()
+
+
+if __name__ == "__main__" and "--aggregate" in sys.argv:
+    hi_min, fa_max, txt = aggregate(json.loads((VEC / "manifest.json").read_text()))
+    print(txt)
+    print("PASS" if hi_min >= 95.0 and fa_max < 1.0 else "FAIL")
+    sys.exit(0 if hi_min >= 95.0 and fa_max < 1.0 else 1)

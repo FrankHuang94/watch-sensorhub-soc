@@ -92,7 +92,7 @@ def run(top, test_module, sources, test_dir, extra_args=(), parameters=None, wav
     srcs = [ROOT / "rtl/wsh/wsh_lint.vlt", ROOT / "rtl/wsh/wsh_regs_pkg.sv",
             ROOT / "rtl/tech_cells_generic/tc_clk.sv", ROOT / "rtl/common_cells/fifo_v3.sv"]
     srcs += [ROOT / s for s in sources]
-    build_dir = ROOT / "build/cocotb" / top
+    build_dir = ROOT / "build/cocotb" / (top + os.environ.get("WSH_BUILD_TAG", ""))
     runner = get_runner("verilator")
     runner.build(sources=srcs, hdl_toplevel=top, build_dir=build_dir, always=True,
                  includes=[ROOT / "rtl/common_cells/include", ROOT / "rtl/wsh"],
@@ -100,7 +100,7 @@ def run(top, test_module, sources, test_dir, extra_args=(), parameters=None, wav
                  parameters=parameters or {}, waves=waves)
     from cocotb_tools.runner import get_results
     xml = runner.test(hdl_toplevel=top, test_module=test_module, test_dir=test_dir,
-                      build_dir=build_dir, waves=waves)
+                      build_dir=build_dir, waves=waves, results_xml=str(build_dir / "results.xml"))
     n, failed = get_results(xml)
     assert n > 0, f"no cocotb tests ran for {top}"
     assert failed == 0, f"{failed} of {n} cocotb tests failed for {top} (see {xml})"
