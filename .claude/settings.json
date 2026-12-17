@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && { scripts/setup_cloud.sh --check || { mkdir -p build/logs; scripts/setup_cloud.sh > build/logs/setup.log 2>&1; tail -n 22 build/logs/setup.log; }; }",
+            "timeout": 900
+          }
+        ]
+      }
+    ]
+  }
+}

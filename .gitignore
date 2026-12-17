@@ -91,3 +91,11 @@ __pycache__/
 /yosys/out
 # internal CI checkout of croc-nonfree
 /nonfree
+
+# ---- WSH-1 additions ----
+/build/
+/ihp13/ihp-sg13g2
+*.vcd
+*.fst
+*.gds.gz
+.venv/
