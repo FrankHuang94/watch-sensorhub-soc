@@ -99,3 +99,8 @@ __pycache__/
 *.fst
 *.gds.gz
 .venv/
+
+# cocotb outputs
+*.result.xml
+results.xml
+sim_build/
