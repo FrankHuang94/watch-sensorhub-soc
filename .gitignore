@@ -110,3 +110,4 @@ sim_build/
 /formal/*_prove/
 /formal/*/
 !/formal/*.sby
+coverage.dat
