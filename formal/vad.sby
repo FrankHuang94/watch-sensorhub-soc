@@ -1,0 +1,20 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# wsh_vad ring writer and OBI manager (R1-R6 in the RTL, `ifdef FORMAL).
+# Unbounded proof by k-induction; inputs unconstrained after reset except that an
+# OBI response only arrives for an outstanding request.
+[options]
+mode prove
+depth 8
+[engines]
+smtbmc yices
+[script]
+plugin -i slang
+read_slang -D FORMAL --top wsh_vad wsh_regs_pkg.sv wsh_vad.sv
+prep -top wsh_vad
+async2sync
+[files]
+../rtl/wsh/wsh_regs_pkg.sv
+../rtl/wsh/wsh_vad.sv
