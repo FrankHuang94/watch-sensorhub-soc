@@ -51,7 +51,7 @@ BASE_LAYER="2db0ece94b8ca1c3fa89818a0470f096ba0ba6590a76d23a5754a3f7564273b4"
 
 # Ubuntu 24.04 runtime libraries the layers link against (found with ldd).
 APT_PKGS=(
-  gawk make g++ perl git curl unzip patch time ccache
+  gawk make g++ perl git curl unzip patch time ccache mold   # verilator links with mold
   tcl8.6 libtcl8.6 libopengl0 libboost-serialization1.83.0 libyaml-cpp0.8
   libtomlplusplus3t64 libqt5core5t64 libqt5gui5t64 libqt5widgets5t64 libqt5charts5
   libqt6core6t64 libqt6gui6t64 libqt6widgets6t64 libqt6network6t64 libqt6core5compat6
