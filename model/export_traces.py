@@ -16,9 +16,12 @@ import sys
 from pathlib import Path
 
 from . import gen_audio, gen_gait, gen_ppg
+from .activity import ActivityModel
+from .ppg import PpgModel
 
 ROOT = Path(__file__).resolve().parents[1]
 N_IMU, N_PPG, N_AUD = 64, 64, 256
+N_EXP_IMU, N_EXP_PPG = 128, 256   # expected signal-engine results for the wrapped streams
 
 
 def traces():
@@ -51,6 +54,26 @@ def render():
     c += ["    " + ", ".join(str(v) for v in ppg[i:i + 12]) + "," for i in range(0, len(ppg), 12)]
     c += ["};", "", "static const int16_t wsh_trace_audio[WSH_TRACE_N_AUDIO] = {"]
     c += ["    " + ", ".join(str(v) for v in aud[i:i + 12]) + "," for i in range(0, len(aud), 12)]
+    c += ["};", ""]
+    # golden-model results for the device models' wrapped streams (what the SoC sees)
+    am, pm = ActivityModel(), PpgModel()
+    imu_exp, ppg_exp = [], []
+    for k in range(N_EXP_IMU):
+        r = am.step(*imu[k % N_IMU])
+        imu_exp.append((r["mag"], r["lp"], r["step_count"]))
+    last = None
+    for k in range(N_EXP_PPG):
+        r = pm.step(ppg[k % N_PPG])
+        last = r if r is not None else last
+        ppg_exp.append((last["lp"] if last else 0, pm.beats))
+    c += ["// signal engine after n IMU samples: {IMU_DBG_MAG, IMU_DBG_LP, IMU_STEP_COUNT}",
+          f"#define WSH_EXP_N_IMU {N_EXP_IMU}",
+          "static const int32_t wsh_exp_imu[WSH_EXP_N_IMU][3] = {"]
+    c += [f"    {{{a}, {b}, {d}}}," for a, b, d in imu_exp]
+    c += ["};", "", "// after n raw PPG samples: {PPG_DBG_LP, PPG_BEAT_COUNT}",
+          f"#define WSH_EXP_N_PPG {N_EXP_PPG}",
+          "static const int32_t wsh_exp_ppg[WSH_EXP_N_PPG][2] = {"]
+    c += [f"    {{{a}, {b}}}," for a, b in ppg_exp]
     c += ["};", ""]
     files[ROOT / "sw/test/wsh_traces.h"] = "\n".join(c)
     return files

@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # All unit-level checks: register-map consistency, golden-model tests, RTL lint,
-# and every cocotb block test (tb/cocotb/<block>/). Exit 1 on any failure.
+# every cocotb block test (tb/cocotb/<block>/) and the formal proofs. Exit 1 on any failure.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 rc=0
@@ -14,5 +14,6 @@ step "trace exports up to date" python3 -m model.export_traces --check
 step "golden-model tests" python3 -m pytest -q model/tests
 step "RTL lint" scripts/lint_wsh.sh
 step "cocotb block tests" python3 -m pytest -q tb/cocotb
+step "formal proofs" scripts/run_formal.sh
 [[ $rc -eq 0 ]] && echo "ALL UNIT TESTS PASS" || echo "UNIT TESTS FAILED"
 exit $rc

@@ -363,4 +363,24 @@ module wsh_spi_host import wsh_regs_pkg::*; #(
     endcase
   end
 
+`ifdef FORMAL
+  // FIFO safety and sample-loss accounting (formal/fifo_safety.sby)
+  logic f_init = 1'b1;
+  always_ff @(posedge clk_i) begin
+    f_init <= 1'b0;
+    if (f_init) assume (!rst_ni);
+    if (rst_ni && !f_init) begin
+      assert (!(tx_push && tx_full));          // never push a full FIFO
+      assert (!(rx_push && rx_full));
+      assert (!(tx_pop && tx_empty));          // never pop an empty FIFO
+      assert (!(rx_pop && rx_empty));
+      // a dropped auto-sample tick is always reported as an overrun
+      if (tick0_i && auto0_en_q && en_q && pend_q[0]) assert (ovf_evt);
+      if (tick1_i && auto1_en_q && en_q && pend_q[1]) assert (ovf_evt);
+      // chip selects are never both active
+      assert (cs0_n_o || cs1_n_o);
+    end
+  end
+`endif
+
 endmodule

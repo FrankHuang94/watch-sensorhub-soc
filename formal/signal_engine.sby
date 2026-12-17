@@ -1,0 +1,23 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Formal properties of wsh_signal_engine (F1-F5 in the RTL, `ifdef FORMAL).
+# Unbounded proof by k-induction (depth 6): the base case checks the first 6 cycles
+# from reset, the induction step proves the properties for every later cycle.
+# Bus, sample and clear inputs are unconstrained after reset.
+[tasks]
+prove
+[options]
+prove: mode prove
+prove: depth 6
+[engines]
+smtbmc yices
+[script]
+plugin -i slang
+read_slang -D FORMAL --top wsh_signal_engine wsh_regs_pkg.sv wsh_signal_engine.sv
+prep -top wsh_signal_engine
+async2sync
+[files]
+../rtl/wsh/wsh_regs_pkg.sv
+../rtl/wsh/wsh_signal_engine.sv

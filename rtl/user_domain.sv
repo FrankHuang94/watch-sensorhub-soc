@@ -203,10 +203,33 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     .irq_o       ( i2s_irq     )
   );
 
-  // Signal engine (Phase 3) and VAD (Phase 4) consumers are not present yet.
+  logic se_irq_imu, se_irq_ppg, evt_wrist, evt_hr, evt_goal;
+  wsh_signal_engine i_se (
+    .clk_i        ( clk_se      ),
+    .rst_ni,
+    .clear_i      ( soft_rst[2] ),
+    `WSH_REG_PORTS(UserSe),
+    .imu_valid_i  ( imu_valid   ),
+    .imu_x_i      ( imu_x       ),
+    .imu_y_i      ( imu_y       ),
+    .imu_z_i      ( imu_z       ),
+    .ppg_valid_i  ( ppg_valid   ),
+    .ppg_sample_i ( ppg_sample  ),
+    .irq_imu_o    ( se_irq_imu  ),
+    .irq_ppg_o    ( se_irq_ppg  ),
+    .evt_wrist_o  ( evt_wrist   ),
+    .evt_hr_o     ( evt_hr      ),
+    .evt_goal_o   ( evt_goal    ),
+    // debug trace ports are for the block test bench only
+    .dbg_valid_o  (), .dbg_ch_o (), .dbg_x_o (), .dbg_hp_o (), .dbg_lp_o (), .dbg_thr_o (),
+    .dbg_env_o    (), .dbg_trough_o (), .dbg_peak_o (), .dbg_dt_o (), .dbg_prom_o (),
+    .dbg_refr_o   (), .dbg_added_o (), .dbg_walking_o (), .dbg_wrist_o (), .dbg_ibi_acc_o (),
+    .dbg_locked_o (), .dbg_hr_irq_o ()
+  );
+
+  // The VAD (Phase 4) consumer of the I2S stream is not present yet.
   logic unused_streams;
-  assign unused_streams = imu_valid ^ ppg_valid ^ pcm_valid ^ (|imu_x) ^ (|imu_y) ^ (|imu_z) ^
-                          (|ppg_sample) ^ (|pcm) ^ clk_se ^ clk_vad ^ soft_rst[2] ^ soft_rst[4];
+  assign unused_streams = pcm_valid ^ (|pcm) ^ clk_vad ^ soft_rst[4];
 
   logic host_wake;
   wsh_pinmux #(
@@ -227,7 +250,7 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     .i2s_sck_i   ( i2s_sck   ),
     .i2s_ws_i    ( i2s_ws    ),
     // [0] wrist raise [1] VAD onset [2] HR range [3] step goal [4] watchdog bark
-    .wake_evt_i  ( {wdt_bark, 4'b0000} ),
+    .wake_evt_i  ( {wdt_bark, evt_goal, evt_hr, 1'b0, evt_wrist} ),
     .host_wake_o ( host_wake )
   );
 
@@ -238,6 +261,8 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     interrupts_o    = '0;
     interrupts_o[0] = aon_irq;
     interrupts_o[1] = spi_irq;
+    interrupts_o[2] = se_irq_imu;
+    interrupts_o[3] = se_irq_ppg;
     interrupts_o[4] = i2s_irq;
   end
 

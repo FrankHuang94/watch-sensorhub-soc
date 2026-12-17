@@ -63,9 +63,17 @@ module wsh_clkctl import wsh_regs_pkg::*; (
     endcase
   end
 
-  tc_clk_gating i_cg_spi (.clk_i, .en_i(en_q[0]), .test_en_i(testmode_i), .clk_o(clk_spi_o));
-  tc_clk_gating i_cg_se  (.clk_i, .en_i(en_q[2]), .test_en_i(testmode_i), .clk_o(clk_se_o));
-  tc_clk_gating i_cg_i2s (.clk_i, .en_i(en_q[3]), .test_en_i(testmode_i), .clk_o(clk_i2s_o));
-  tc_clk_gating i_cg_vad (.clk_i, .en_i(en_q[4]), .test_en_i(testmode_i), .clk_o(clk_vad_o));
+  // The gates are held open while reset is asserted, so every gated block sees clock
+  // edges during reset. Silicon flops would reset asynchronously anyway; this makes the
+  // reset behave identically in RTL and gate-level simulation, where a reset that is low
+  // from time 0 produces no edge (found by sw/test/test_wsh_se.c in Phase 3).
+  logic [4:0] gate_en;
+  assign gate_en = {en_q[4:2], 1'b0, en_q[0]} | {{3{~rst_ni}}, 1'b0, ~rst_ni};   // bit 1 (AON) unused
+  logic unused_gate;
+  assign unused_gate = gate_en[1];
+  tc_clk_gating i_cg_spi (.clk_i, .en_i(gate_en[0]), .test_en_i(testmode_i), .clk_o(clk_spi_o));
+  tc_clk_gating i_cg_se  (.clk_i, .en_i(gate_en[2]), .test_en_i(testmode_i), .clk_o(clk_se_o));
+  tc_clk_gating i_cg_i2s (.clk_i, .en_i(gate_en[3]), .test_en_i(testmode_i), .clk_o(clk_i2s_o));
+  tc_clk_gating i_cg_vad (.clk_i, .en_i(gate_en[4]), .test_en_i(testmode_i), .clk_o(clk_vad_o));
 
 endmodule

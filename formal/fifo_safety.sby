@@ -1,0 +1,27 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# FIFO safety of wsh_spi_host and wsh_i2s_rx (assertions in the RTL, `ifdef FORMAL).
+[tasks]
+spi
+i2s
+[options]
+mode prove
+depth 12
+[engines]
+smtbmc yices
+[script]
+plugin -i slang
+spi: read_slang -I . -D FORMAL -D COMMON_CELLS_ASSERTS_OFF --top wsh_spi_host wsh_regs_pkg.sv fifo_v3.sv wsh_spi_host.sv
+spi: prep -top wsh_spi_host
+i2s: read_slang -I . -D FORMAL -D COMMON_CELLS_ASSERTS_OFF --top wsh_i2s_rx wsh_regs_pkg.sv fifo_v3.sv wsh_i2s_rx.sv
+i2s: prep -top wsh_i2s_rx
+async2sync
+[files]
+../rtl/wsh/wsh_regs_pkg.sv
+../rtl/common_cells/fifo_v3.sv
+../rtl/wsh/wsh_spi_host.sv
+../rtl/wsh/wsh_i2s_rx.sv
+common_cells/assertions.svh ../rtl/common_cells/include/common_cells/assertions.svh
+common_cells/registers.svh ../rtl/common_cells/include/common_cells/registers.svh
