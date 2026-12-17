@@ -1,0 +1,209 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Solderpad Hardware License v0.51, see LICENSE for details.
+# SPDX-License-Identifier: SHL-0.51
+#
+# WSH-1 register map: the single source of truth.
+# scripts/gen_regmap.py renders docs/regmap.md and sw/include/wsh_regs.h from it.
+# All registers are 32 bit, word aligned. Access: RW, RO, W1C (write 1 to clear),
+# WO (write only, reads 0), W1S (write 1 to trigger, self-clearing).
+# Field defaults come from the Phase 1 golden models (model/*.py); keep them in sync.
+
+blocks:
+  - name: CLKCTL
+    base: 0x20001000
+    desc: "Per-block clock enables (tech-cell clock gates), soft resets, chip ID."
+    regs:
+      - {name: CLK_EN, offset: 0x00, acc: RW, desc: "Clock enable per block; 1 = running",
+         fields: [{name: SPI, bits: "0", rst: 0}, {name: SE, bits: "2", rst: 0},
+                  {name: I2S, bits: "3", rst: 0}, {name: VAD, bits: "4", rst: 0}]}
+      - {name: SOFT_RST, offset: 0x04, acc: W1S, desc: "Pulse a synchronous reset of one block",
+         fields: [{name: SPI, bits: "0"}, {name: AON, bits: "1"}, {name: SE, bits: "2"},
+                  {name: I2S, bits: "3"}, {name: VAD, bits: "4"}]}
+      - {name: ID, offset: 0x08, acc: RO, desc: "Chip ID 'WSH1'", fields: [{name: ID, bits: "31:0", rst: 0x57534831}]}
+      - {name: VERSION, offset: 0x0C, acc: RO, desc: "Register map version", fields: [{name: MAJOR, bits: "15:8", rst: 1}, {name: MINOR, bits: "7:0", rst: 0}]}
+
+  - name: PINMUX
+    base: 0x20002000
+    desc: "Routes WSH functions onto fixed GPIO pads and drives the host-wake pin."
+    regs:
+      - {name: EN, offset: 0x00, acc: RW, desc: "1 = pad group owned by WSH, 0 = Croc GPIO",
+         fields: [{name: SPI, bits: "0", rst: 0, desc: "gpio20 SCK, gpio21 MOSI, gpio22 MISO, gpio23 CS0_N (IMU), gpio24 CS1_N (PPG)"},
+                  {name: I2S, bits: "1", rst: 0, desc: "gpio25 SCK, gpio26 WS, gpio27 SD (input)"},
+                  {name: HOST_WAKE, bits: "2", rst: 0, desc: "gpio28 HOST_WAKE (output)"}]}
+      - {name: WAKE_SRC_EN, offset: 0x04, acc: RW, desc: "Which events assert HOST_WAKE (no CPU involvement)",
+         fields: [{name: WRIST_RAISE, bits: "0", rst: 0}, {name: VAD_ONSET, bits: "1", rst: 0},
+                  {name: HR_RANGE, bits: "2", rst: 0}, {name: STEP_GOAL, bits: "3", rst: 0},
+                  {name: WDT_BARK, bits: "4", rst: 0}]}
+      - {name: WAKE_STATUS, offset: 0x08, acc: W1C, desc: "Latched wake events (set even when not enabled)",
+         fields: [{name: WRIST_RAISE, bits: "0"}, {name: VAD_ONSET, bits: "1"}, {name: HR_RANGE, bits: "2"},
+                  {name: STEP_GOAL, bits: "3"}, {name: WDT_BARK, bits: "4"}]}
+      - {name: WAKE_CTRL, offset: 0x0C, acc: RW, desc: "HOST_WAKE = POL xor (SW_FORCE or |(WAKE_STATUS & WAKE_SRC_EN))",
+         fields: [{name: POL, bits: "0", rst: 1, desc: "1 = active high"}, {name: SW_FORCE, bits: "8", rst: 0}]}
+
+  - name: AON
+    base: 0x20003000
+    desc: "Always-on timer: prescaled tick, compare IRQ, two sample-tick outputs, watchdog."
+    regs:
+      - {name: CTRL, offset: 0x00, acc: RW, fields: [{name: EN, bits: "0", rst: 0}, {name: TICK0_EN, bits: "1", rst: 0},
+                                                 {name: TICK1_EN, bits: "2", rst: 0}, {name: WDT_EN, bits: "3", rst: 0}]}
+      - {name: PRESCALE, offset: 0x04, acc: RW, desc: "Base tick = clk / (PRESCALE + 1); 49999 -> 1 kHz at 50 MHz",
+         fields: [{name: DIV, bits: "19:0", rst: 49999}]}
+      - {name: COUNT, offset: 0x08, acc: RO, desc: "Base ticks since EN", fields: [{name: COUNT, bits: "31:0", rst: 0}]}
+      - {name: CMP, offset: 0x0C, acc: RW, desc: "IRQ CMP when COUNT == CMP", fields: [{name: CMP, bits: "31:0", rst: 0xFFFFFFFF}]}
+      - {name: TICK0_PERIOD, offset: 0x10, acc: RW, desc: "Sample tick 0 (SPI auto-sample channel 0, IMU) every N+1 base ticks",
+         fields: [{name: N, bits: "15:0", rst: 19}]}
+      - {name: TICK1_PERIOD, offset: 0x14, acc: RW, desc: "Sample tick 1 (SPI auto-sample channel 1, PPG) every N+1 base ticks",
+         fields: [{name: N, bits: "15:0", rst: 9}]}
+      - {name: WDT_BARK, offset: 0x18, acc: RW, desc: "Watchdog IRQ after N base ticks without a kick", fields: [{name: N, bits: "31:0", rst: 2000}]}
+      - {name: WDT_BITE, offset: 0x1C, acc: RW, desc: "Watchdog SoC reset request after N base ticks", fields: [{name: N, bits: "31:0", rst: 4000}]}
+      - {name: WDT_KICK, offset: 0x20, acc: WO, desc: "Write 0x5EED to restart the watchdog count", fields: [{name: KEY, bits: "15:0"}]}
+      - {name: WDT_COUNT, offset: 0x24, acc: RO, fields: [{name: COUNT, bits: "31:0", rst: 0}]}
+      - {name: IRQ_STATUS, offset: 0x28, acc: W1C, fields: [{name: CMP, bits: "0"}, {name: WDT_BARK, bits: "1"}]}
+      - {name: IRQ_EN, offset: 0x2C, acc: RW, fields: [{name: CMP, bits: "0", rst: 0}, {name: WDT_BARK, bits: "1", rst: 0}]}
+
+  - name: SPI
+    base: 0x20004000
+    desc: "SPI controller (mode 0/3), CS0 = IMU, CS1 = PPG front end, 8-deep byte FIFOs, timer-paced auto-sampling."
+    regs:
+      - {name: CTRL, offset: 0x00, acc: RW, fields: [
+          {name: EN, bits: "0", rst: 0}, {name: CPOL_CPHA, bits: "1", rst: 0, desc: "0 = mode 0, 1 = mode 3"},
+          {name: CLKDIV, bits: "15:8", rst: 4, desc: "SCK = clk / (2 * (CLKDIV + 1)); 4 -> 5 MHz"},
+          {name: AUTO0_EN, bits: "16", rst: 0}, {name: AUTO1_EN, bits: "17", rst: 0}]}
+      - {name: STATUS, offset: 0x04, acc: RO, fields: [{name: BUSY, bits: "0"}, {name: AUTO_BUSY, bits: "1"},
+                                                    {name: TX_LEVEL, bits: "11:8"}, {name: RX_LEVEL, bits: "19:16"}]}
+      - {name: TXDATA, offset: 0x08, acc: WO, desc: "Push one byte into the TX FIFO", fields: [{name: DATA, bits: "7:0"}]}
+      - {name: RXDATA, offset: 0x0C, acc: RO, desc: "Pop one byte from the RX FIFO", fields: [{name: DATA, bits: "7:0"}]}
+      - {name: CMD, offset: 0x10, acc: WO, desc: "Start a manual transfer of LEN+1 bytes (manual transfers wait while auto-sampling runs)",
+         fields: [{name: CS, bits: "0", desc: "0 = CS0 (IMU), 1 = CS1 (PPG)"}, {name: LEN, bits: "10:8"},
+                  {name: KEEP_CS, bits: "12", desc: "leave CS asserted for a following CMD"}]}
+      - {name: IRQ_STATUS, offset: 0x14, acc: W1C, fields: [{name: DONE, bits: "0"}, {name: RX_FULL, bits: "1"},
+                                                          {name: AUTO_OVF, bits: "2", desc: "a sample tick arrived while the previous auto read was still running"}]}
+      - {name: IRQ_EN, offset: 0x18, acc: RW, fields: [{name: DONE, bits: "0", rst: 0}, {name: RX_FULL, bits: "1", rst: 0}, {name: AUTO_OVF, bits: "2", rst: 0}]}
+      - {name: AUTO0_CFG, offset: 0x20, acc: RW, desc: "Auto-sample channel 0 (IMU): send CMD_BYTE, read NBYTES, deliver to the signal engine",
+         fields: [{name: CMD_BYTE, bits: "7:0", rst: 0xA8, desc: "e.g. 0x80 | 0x28 = read OUTX_L_A with auto-increment"},
+                  {name: NBYTES, bits: "11:8", rst: 6, desc: "6 = x, y, z int16"}, {name: BIG_ENDIAN, bits: "12", rst: 0}]}
+      - {name: AUTO0_COUNT, offset: 0x24, acc: RO, desc: "Samples delivered on channel 0", fields: [{name: COUNT, bits: "31:0", rst: 0}]}
+      - {name: AUTO0_LAST_XY, offset: 0x28, acc: RO, fields: [{name: X, bits: "15:0"}, {name: Y, bits: "31:16"}]}
+      - {name: AUTO0_LAST_Z, offset: 0x2C, acc: RO, fields: [{name: Z, bits: "15:0"}]}
+      - {name: AUTO1_CFG, offset: 0x30, acc: RW, desc: "Auto-sample channel 1 (PPG front end)",
+         fields: [{name: CMD_BYTE, bits: "7:0", rst: 0x8C}, {name: NBYTES, bits: "11:8", rst: 2, desc: "2 = one uint16"},
+                  {name: BIG_ENDIAN, bits: "12", rst: 1}]}
+      - {name: AUTO1_COUNT, offset: 0x34, acc: RO, fields: [{name: COUNT, bits: "31:0", rst: 0}]}
+      - {name: AUTO1_LAST, offset: 0x38, acc: RO, fields: [{name: SAMPLE, bits: "15:0"}]}
+
+  - name: SE
+    base: 0x20005000
+    desc: "Signal engine. One shared datapath (EMA DC removal, 8-tap FIR on one MAC, peak detector) with an IMU context and a PPG context. Defaults = golden models."
+    regs:
+      - {name: CTRL, offset: 0x000, acc: RW, fields: [{name: IMU_EN, bits: "0", rst: 0}, {name: PPG_EN, bits: "1", rst: 0}]}
+      - {name: CLEAR, offset: 0x004, acc: W1S, desc: "Reset a channel's filter state and counters", fields: [{name: IMU, bits: "0"}, {name: PPG, bits: "1"}]}
+      - {name: STATUS, offset: 0x008, acc: RO, fields: [{name: WALKING, bits: "0"}, {name: PPG_LOCKED, bits: "1"}, {name: BUSY, bits: "2"}]}
+      - {name: IRQ_STATUS, offset: 0x00C, acc: W1C, fields: [
+          {name: STEP, bits: "0"}, {name: STEP_GOAL, bits: "1"}, {name: WRIST_RAISE, bits: "2"}, {name: BEAT, bits: "3"},
+          {name: HR_RANGE, bits: "4"}, {name: PPG_LOCK, bits: "5", desc: "lock state changed"},
+          {name: IMU_OVF, bits: "6", desc: "IMU sample arrived while the datapath was busy (dropped)"}, {name: PPG_OVF, bits: "7"}]}
+      - {name: IRQ_EN, offset: 0x010, acc: RW, fields: [
+          {name: STEP, bits: "0", rst: 0}, {name: STEP_GOAL, bits: "1", rst: 0}, {name: WRIST_RAISE, bits: "2", rst: 0},
+          {name: BEAT, bits: "3", rst: 0}, {name: HR_RANGE, bits: "4", rst: 0}, {name: PPG_LOCK, bits: "5", rst: 0},
+          {name: IMU_OVF, bits: "6", rst: 0}, {name: PPG_OVF, bits: "7", rst: 0}]}
+      # ---- IMU context
+      - {name: IMU_CFG, offset: 0x100, acc: RW, fields: [{name: DC_SHIFT, bits: "3:0", rst: 6, desc: "baseline EMA, tau = 2^n samples"}]}
+      - {name: IMU_PK_CFG, offset: 0x104, acc: RW, fields: [
+          {name: THR_FRAC, bits: "3:0", rst: 6, desc: "threshold = envelope * n / 16"}, {name: ENV_ATTACK, bits: "7:4", rst: 2},
+          {name: ENV_DECAY, bits: "11:8", rst: 7}, {name: DROP_SHIFT, bits: "15:12", rst: 2, desc: "confirm after a fall of prominence >> n"}]}
+      - {name: IMU_THR_MIN, offset: 0x108, acc: RW, fields: [{name: THR, bits: "17:0", rst: 410, desc: "prominence floor, LSB = 1/4096 g (0.10 g)"}]}
+      - {name: IMU_REFRACTORY, offset: 0x10C, acc: RW, fields: [{name: N, bits: "11:0", rst: 13, desc: "samples (0.26 s at 50 Hz)"}]}
+      - {name: IMU_STEP_CFG, offset: 0x110, acc: RW, fields: [
+          {name: STEP_MAX, bits: "11:0", rst: 100, desc: "a longer gap ends a walking bout (2 s)"},
+          {name: STEP_QUAL, bits: "15:12", rst: 4, desc: "regular peaks needed to start a bout"},
+          {name: REG_TOL_SHIFT, bits: "19:16", rst: 1, desc: "regular if |dt - last_dt| <= last_dt >> n"}]}
+      - {name: IMU_STEP_COUNT, offset: 0x114, acc: RW, desc: "Step counter (write to preset)", fields: [{name: COUNT, bits: "31:0", rst: 0}]}
+      - {name: IMU_STEP_GOAL, offset: 0x118, acc: RW, desc: "IRQ STEP_GOAL when the count reaches this value", fields: [{name: GOAL, bits: "31:0", rst: 0xFFFFFFFF}]}
+      - {name: IMU_WR_CFG, offset: 0x11C, acc: RW, fields: [
+          {name: G_SHIFT, bits: "3:0", rst: 3, desc: "per-axis gravity EMA, tau = 2^n samples"},
+          {name: HOLD, bits: "11:4", rst: 10, desc: "samples face-up and still"},
+          {name: WIN, bits: "19:12", rst: 50, desc: "max samples from leaving 'down' to 'up'"}]}
+      - {name: IMU_WR_Z, offset: 0x120, acc: RW, fields: [{name: Z_LO, bits: "15:0", rst: 1638, desc: "0.40 g"}, {name: Z_HI, bits: "31:16", rst: 3277, desc: "0.80 g"}]}
+      - {name: IMU_WR_LIM, offset: 0x124, acc: RW, fields: [{name: XY_MAX, bits: "15:0", rst: 2048, desc: "0.50 g"}, {name: MOT_MAX, bits: "31:16", rst: 819, desc: "0.20 g"}]}
+      - {name: IMU_WR_COUNT, offset: 0x128, acc: RO, fields: [{name: COUNT, bits: "15:0", rst: 0}]}
+      - {name: IMU_FIR01, offset: 0x140, acc: RW, desc: "FIR taps, signed Q.8 (sum 256 = unity gain)", fields: [{name: C0, bits: "11:0", rst: 2}, {name: C1, bits: "27:16", rst: 12}]}
+      - {name: IMU_FIR23, offset: 0x144, acc: RW, fields: [{name: C2, bits: "11:0", rst: 42}, {name: C3, bits: "27:16", rst: 72}]}
+      - {name: IMU_FIR45, offset: 0x148, acc: RW, fields: [{name: C4, bits: "11:0", rst: 72}, {name: C5, bits: "27:16", rst: 42}]}
+      - {name: IMU_FIR67, offset: 0x14C, acc: RW, fields: [{name: C6, bits: "11:0", rst: 12}, {name: C7, bits: "27:16", rst: 2}]}
+      - {name: IMU_DBG_MAG, offset: 0x150, acc: RO, desc: "Last magnitude estimate (u17)", fields: [{name: MAG, bits: "16:0", rst: 0}]}
+      - {name: IMU_DBG_LP, offset: 0x154, acc: RO, desc: "Last filtered sample (s18)", fields: [{name: LP, bits: "17:0", rst: 0}]}
+      - {name: IMU_DBG_THR, offset: 0x158, acc: RO, desc: "Current peak threshold", fields: [{name: THR, bits: "17:0", rst: 0}]}
+      # ---- PPG context
+      - {name: PPG_CFG, offset: 0x200, acc: RW, fields: [
+          {name: DC_SHIFT, bits: "3:0", rst: 4}, {name: DECIM2, bits: "4", rst: 1, desc: "average sample pairs (100 -> 50 Hz)"},
+          {name: INVERT, bits: "5", rst: 1, desc: "reflective PPG dips at systole"}]}
+      - {name: PPG_PK_CFG, offset: 0x204, acc: RW, fields: [
+          {name: THR_FRAC, bits: "3:0", rst: 8}, {name: ENV_ATTACK, bits: "7:4", rst: 2},
+          {name: ENV_DECAY, bits: "11:8", rst: 6}, {name: DROP_SHIFT, bits: "15:12", rst: 2}]}
+      - {name: PPG_THR_MIN, offset: 0x208, acc: RW, fields: [{name: THR, bits: "17:0", rst: 16, desc: "ADC counts"}]}
+      - {name: PPG_REFRACTORY, offset: 0x20C, acc: RW, fields: [{name: N, bits: "11:0", rst: 15, desc: "0.30 s; raised to REFR_FRAC/16 x avg IBI when locked"}]}
+      - {name: PPG_IBI_CFG, offset: 0x210, acc: RW, fields: [
+          {name: IBI_MIN, bits: "7:0", rst: 15, desc: "200 BPM at 50 Hz"}, {name: IBI_MAX, bits: "15:8", rst: 75, desc: "40 BPM"},
+          {name: LOCK_N, bits: "19:16", rst: 4}, {name: GATE_SHIFT, bits: "23:20", rst: 2, desc: "+-25 %"},
+          {name: UNLOCK_N, bits: "27:24", rst: 4}, {name: AVG_SHIFT, bits: "31:28", rst: 2}]}
+      - {name: PPG_REFR_FRAC, offset: 0x214, acc: RW, fields: [{name: FRAC, bits: "4:0", rst: 10}]}
+      - {name: PPG_BPM_NUM, offset: 0x218, acc: RW, desc: "60 * fs * 256 (Q4 BPM from Q4 samples)", fields: [{name: NUM, bits: "23:0", rst: 768000}]}
+      - {name: PPG_HR_RANGE, offset: 0x21C, acc: RW, desc: "HR_RANGE IRQ outside [LO, HI], Q4 BPM", fields: [{name: LO_Q4, bits: "11:0", rst: 640}, {name: HI_Q4, bits: "27:16", rst: 2880}]}
+      - {name: PPG_IBI, offset: 0x220, acc: RO, desc: "Last accepted inter-beat interval, samples (20 ms)", fields: [{name: IBI, bits: "7:0", rst: 0}]}
+      - {name: PPG_IBI_AVG, offset: 0x224, acc: RO, desc: "Average IBI, Q4 samples", fields: [{name: AVG_Q4, bits: "11:0", rst: 0}]}
+      - {name: PPG_BPM, offset: 0x228, acc: RO, desc: "Heart rate, Q4 BPM (holds while relocking; see STATUS.PPG_LOCKED)", fields: [{name: BPM_Q4, bits: "11:0", rst: 0}]}
+      - {name: PPG_BEAT_COUNT, offset: 0x22C, acc: RO, fields: [{name: COUNT, bits: "31:0", rst: 0}]}
+      - {name: PPG_FIR01, offset: 0x240, acc: RW, fields: [{name: C0, bits: "11:0", rst: 3}, {name: C1, bits: "27:16", rst: 14}]}
+      - {name: PPG_FIR23, offset: 0x244, acc: RW, fields: [{name: C2, bits: "11:0", rst: 42}, {name: C3, bits: "27:16", rst: 69}]}
+      - {name: PPG_FIR45, offset: 0x248, acc: RW, fields: [{name: C4, bits: "11:0", rst: 69}, {name: C5, bits: "27:16", rst: 42}]}
+      - {name: PPG_FIR67, offset: 0x24C, acc: RW, fields: [{name: C6, bits: "11:0", rst: 14}, {name: C7, bits: "27:16", rst: 3}]}
+      - {name: PPG_DBG_LP, offset: 0x254, acc: RO, fields: [{name: LP, bits: "17:0", rst: 0}]}
+      - {name: PPG_DBG_THR, offset: 0x258, acc: RO, fields: [{name: THR, bits: "17:0", rst: 0}]}
+
+  - name: I2S
+    base: 0x20006000
+    desc: "I2S receiver; the SoC drives SCK and WS. 16-bit mono samples feed the VAD and an 8-entry FIFO."
+    regs:
+      - {name: CTRL, offset: 0x00, acc: RW, fields: [
+          {name: EN, bits: "0", rst: 0}, {name: SLOT, bits: "1", rst: 0, desc: "0 = left (WS low), 1 = right"},
+          {name: FRAME64, bits: "2", rst: 1, desc: "1 = 64 SCK per frame (2 x 32-bit slots, e.g. INMP441), 0 = 32"},
+          {name: SCK_DIV, bits: "15:8", rst: 23, desc: "SCK = clk / (2 * (SCK_DIV + 1)); 23 -> 1.042 MHz at 50 MHz, fs = SCK / 64 = 16.28 kHz"}]}
+      - {name: STATUS, offset: 0x04, acc: RO, fields: [{name: LEVEL, bits: "3:0"}, {name: OVF, bits: "4"}]}
+      - {name: RXDATA, offset: 0x08, acc: RO, desc: "Pop one sample (sign-extended s16)", fields: [{name: SAMPLE, bits: "31:0"}]}
+      - {name: FIFO_WM, offset: 0x0C, acc: RW, fields: [{name: WM, bits: "3:0", rst: 4}]}
+      - {name: IRQ_STATUS, offset: 0x10, acc: W1C, fields: [{name: WM, bits: "0"}, {name: OVF, bits: "1"}]}
+      - {name: IRQ_EN, offset: 0x14, acc: RW, fields: [{name: WM, bits: "0", rst: 0}, {name: OVF, bits: "1", rst: 0}]}
+      - {name: SAMPLE_COUNT, offset: 0x18, acc: RO, fields: [{name: COUNT, bits: "31:0", rst: 0}]}
+
+  - name: VAD
+    base: 0x20007000
+    desc: "Voice-activity detector on the I2S stream plus a pre-roll ring-buffer writer (own OBI manager port into SRAM)."
+    regs:
+      - {name: CTRL, offset: 0x00, acc: RW, fields: [
+          {name: EN, bits: "0", rst: 0}, {name: LP2, bits: "1", rst: 1, desc: "2-tap average after the high-pass"},
+          {name: RING_EN, bits: "2", rst: 0}, {name: ULAW, bits: "3", rst: 1, desc: "ring stores 8-bit G.711 mu-law (else 16-bit PCM)"}]}
+      - {name: CFG, offset: 0x04, acc: RW, fields: [
+          {name: HP_SHIFT, bits: "3:0", rst: 4, desc: "high-pass pole 1 - 2^-n (fc ~ 160 Hz)"}, {name: N_ON, bits: "7:4", rst: 2},
+          {name: NF_DOWN, bits: "11:8", rst: 3}, {name: NF_UP, bits: "15:12", rst: 6}, {name: HANGOVER, bits: "23:16", rst: 20}]}
+      - {name: THR, offset: 0x08, acc: RW, desc: "Q4 log2 units: 16 = 1 octave of energy = 3.01 dB",
+         fields: [{name: THR_ON, bits: "9:0", rst: 32, desc: "6.0 dB above the noise floor"}, {name: L_MIN, bits: "25:16", rst: 320, desc: "absolute frame-energy floor"}]}
+      - {name: STATUS, offset: 0x0C, acc: RO, fields: [{name: ACTIVE, bits: "0"}, {name: SPEECH, bits: "1"}]}
+      - {name: FRAME_L, offset: 0x10, acc: RO, desc: "Last frame energy, Q4 log2", fields: [{name: L, bits: "9:0", rst: 0}]}
+      - {name: NOISE_FLOOR, offset: 0x14, acc: RO, desc: "Noise floor, Q4 log2", fields: [{name: NF, bits: "9:0", rst: 0}]}
+      - {name: ONSET_COUNT, offset: 0x18, acc: RO, fields: [{name: COUNT, bits: "15:0", rst: 0}]}
+      - {name: IRQ_STATUS, offset: 0x1C, acc: W1C, fields: [{name: ONSET, bits: "0"}, {name: RELEASE, bits: "1"},
+                                                          {name: RING_WRAP, bits: "2"}, {name: BUS_ERR, bits: "3"}]}
+      - {name: IRQ_EN, offset: 0x20, acc: RW, fields: [{name: ONSET, bits: "0", rst: 0}, {name: RELEASE, bits: "1", rst: 0},
+                                                     {name: RING_WRAP, bits: "2", rst: 0}, {name: BUS_ERR, bits: "3", rst: 0}]}
+      - {name: RING_BASE, offset: 0x30, acc: RW, desc: "Ring start address in SRAM (word aligned)", fields: [{name: ADDR, bits: "31:0", rst: 0x10002000}]}
+      - {name: RING_SIZE, offset: 0x34, acc: RW, desc: "Ring length in bytes (multiple of 4); 8 KiB = 512 ms of mu-law", fields: [{name: BYTES, bits: "15:0", rst: 8192}]}
+      - {name: RING_WPTR, offset: 0x38, acc: RO, desc: "Byte offset of the next write", fields: [{name: OFFSET, bits: "15:0", rst: 0}]}
+      - {name: RING_ONSET_PTR, offset: 0x3C, acc: RO, desc: "RING_WPTR latched at the last onset", fields: [{name: OFFSET, bits: "15:0", rst: 0}]}
+
+irqs:   # Croc fast interrupt lines; mcause = 16 + line. Lines 0-3 belong to Croc.
+  - {line: 4, mcause: 20, src: AON, desc: "AON IRQ_STATUS (compare, watchdog bark)"}
+  - {line: 5, mcause: 21, src: SPI, desc: "SPI IRQ_STATUS"}
+  - {line: 6, mcause: 22, src: SE_IMU, desc: "SE IRQ_STATUS bits 0-2, 6 (steps, goal, wrist raise, overflow)"}
+  - {line: 7, mcause: 23, src: SE_PPG, desc: "SE IRQ_STATUS bits 3-5, 7 (beat, HR range, lock, overflow)"}
+  - {line: 8, mcause: 24, src: I2S, desc: "I2S IRQ_STATUS"}
+  - {line: 9, mcause: 25, src: VAD, desc: "VAD IRQ_STATUS"}
