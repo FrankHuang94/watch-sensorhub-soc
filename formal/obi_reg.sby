@@ -1,0 +1,19 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# OBI protocol of the WSH register adapter (formal/wsh_obi_reg_fv.sv): unbounded
+# proof by k-induction.
+[options]
+mode prove
+depth 4
+[engines]
+smtbmc yices
+[script]
+plugin -i slang
+read_slang --top wsh_obi_reg_fv wsh_obi_reg.sv wsh_obi_reg_fv.sv
+prep -top wsh_obi_reg_fv
+async2sync
+[files]
+../rtl/wsh/wsh_obi_reg.sv
+wsh_obi_reg_fv.sv

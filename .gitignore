@@ -104,3 +104,9 @@ __pycache__/
 *.result.xml
 results.xml
 sim_build/
+
+# SymbiYosys work directories
+/formal/*_bmc/
+/formal/*_prove/
+/formal/*/
+!/formal/*.sby

@@ -148,10 +148,11 @@ module wsh_i2s_rx import wsh_regs_pkg::*; #(
       if (wr && reg_addr_i == I2S_FIFO_WM && reg_wmask_i[0]) wm_q <= reg_wdata_i[3:0];
       if (wr && reg_addr_i == I2S_IRQ_EN && reg_wmask_i[0]) irq_en_q <= reg_wdata_i[1:0];
       if (pcm_valid_q) count_q <= count_q + 32'd1;
-      if (pcm_valid_q && f_full) ovf_q <= 1'b1;
       clr = (wr && reg_addr_i == I2S_IRQ_STATUS) ? (reg_wdata_i[1:0] & reg_wmask_i[1:0]) : '0;
       irq_status_q <= (irq_status_q & ~clr) | {pcm_valid_q && f_full, level >= wm_q && !f_empty};
+      // a new overflow in the same cycle as a W1C wins (found by formal/fifo_safety.sby)
       if (clr[1]) ovf_q <= 1'b0;
+      if (pcm_valid_q && f_full) ovf_q <= 1'b1;
     end
   end
   assign irq_o = |(irq_status_q & irq_en_q);
@@ -170,5 +171,21 @@ module wsh_i2s_rx import wsh_regs_pkg::*; #(
       default:          reg_err_o   = reg_req_i;
     endcase
   end
+
+`ifdef FORMAL
+  // FIFO safety (formal/fifo_safety.sby)
+  logic f_init = 1'b1, f_drop;
+  always_ff @(posedge clk_i) begin
+    f_init <= 1'b0;
+    f_drop <= rst_ni && pcm_valid_q && f_full && !clear_i;
+    if (f_init) assume (!rst_ni);
+    if (rst_ni && !f_init) begin
+      assert (!(f_push && f_full));
+      assert (!(f_pop && f_empty));
+      if (f_drop && !clear_i) assert (irq_status_q[1] && ovf_q);  // a dropped sample is always flagged
+      assert (level <= 4'd8);
+    end
+  end
+`endif
 
 endmodule
