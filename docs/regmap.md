@@ -161,7 +161,7 @@ Voice-activity detector on the I2S stream plus a pre-roll ring-buffer writer (ow
 | Offset | Register | Access | Reset | Fields |
 |---|---|---|---|---|
 | `0x000` | CTRL | RW | `0x0000000A` | `EN[0]`=0<br>`LP2[1]`=1: 2-tap average after the high-pass<br>`RING_EN[2]`=0<br>`ULAW[3]`=1: ring stores 8-bit G.711 mu-law (else 16-bit PCM) |
-| `0x004` | CFG | RW | `0x00146324` | `HP_SHIFT[3:0]`=4: high-pass pole 1 - 2^-n (fc ~ 160 Hz)<br>`N_ON[7:4]`=2<br>`NF_DOWN[11:8]`=3<br>`NF_UP[15:12]`=6<br>`HANGOVER[23:16]`=20 |
+| `0x004` | CFG | RW | `0x00145324` | `HP_SHIFT[3:0]`=4: high-pass pole 1 - 2^-n (fc ~ 160 Hz)<br>`N_ON[7:4]`=2<br>`NF_DOWN[11:8]`=3<br>`NF_UP[15:12]`=5<br>`HANGOVER[23:16]`=20 |
 | `0x008` | THR | RW | `0x01400020` | Q4 log2 units: 16 = 1 octave of energy = 3.01 dB<br>`THR_ON[9:0]`=32: 6.0 dB above the noise floor<br>`L_MIN[25:16]`=320: absolute frame-energy floor |
 | `0x00C` | STATUS | RO | `0x00000000` | `ACTIVE[0]`<br>`SPEECH[1]` |
 | `0x010` | FRAME_L | RO | `0x00000000` | Last frame energy, Q4 log2<br>`L[9:0]`=0 |

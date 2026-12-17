@@ -245,9 +245,9 @@ def summarize(R):
     fa_sp = sum(r["fa"] for r in vd)
     out.append(f"\nFalse triggers inside speech scenes (between bursts): {fa_sp} in "
                f"{sum(r['minutes'] for r in vd):.0f} min.\n")
-    out.append("| Noise only | Level (dBFS) | Level steps +-6 dB | Minutes | Triggers | Per min | VAD active |\n|---|---|---|---|---|---|---|")
+    out.append("| Noise only | Level (dBFS) | Level steps +-6 dB | Seed | Minutes | Triggers | Per min | VAD active |\n|---|---|---|---|---|---|---|---|")
     for r in nz:
-        out.append(f"| {r['kind']} | {r['dbfs']} | {'yes' if r['steps'] else 'no'} | {r['minutes']:.0f} | "
+        out.append(f"| {r['kind']} | {r['dbfs']} | {'yes' if r['steps'] else 'no'} | {r['seed']} | {r['minutes']:.0f} | "
                    f"{r['fa']} | {r['fa'] / r['minutes']:.2f} | {r['active'] * 100:.1f} % |")
     return ok, "\n".join(out) + "\n", acc
 

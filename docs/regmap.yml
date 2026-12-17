@@ -184,7 +184,7 @@ blocks:
           {name: RING_EN, bits: "2", rst: 0}, {name: ULAW, bits: "3", rst: 1, desc: "ring stores 8-bit G.711 mu-law (else 16-bit PCM)"}]}
       - {name: CFG, offset: 0x04, acc: RW, fields: [
           {name: HP_SHIFT, bits: "3:0", rst: 4, desc: "high-pass pole 1 - 2^-n (fc ~ 160 Hz)"}, {name: N_ON, bits: "7:4", rst: 2},
-          {name: NF_DOWN, bits: "11:8", rst: 3}, {name: NF_UP, bits: "15:12", rst: 6}, {name: HANGOVER, bits: "23:16", rst: 20}]}
+          {name: NF_DOWN, bits: "11:8", rst: 3}, {name: NF_UP, bits: "15:12", rst: 5}, {name: HANGOVER, bits: "23:16", rst: 20}]}
       - {name: THR, offset: 0x08, acc: RW, desc: "Q4 log2 units: 16 = 1 octave of energy = 3.01 dB",
          fields: [{name: THR_ON, bits: "9:0", rst: 32, desc: "6.0 dB above the noise floor"}, {name: L_MIN, bits: "25:16", rst: 320, desc: "absolute frame-energy floor"}]}
       - {name: STATUS, offset: 0x0C, acc: RO, fields: [{name: ACTIVE, bits: "0"}, {name: SPEECH, bits: "1"}]}

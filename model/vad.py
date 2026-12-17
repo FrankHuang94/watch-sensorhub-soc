@@ -47,7 +47,7 @@ class VadParams:
     n_on: int = 2            # consecutive speech frames to declare onset (32 ms)
     hangover: int = 20       # non-speech frames before release (320 ms)
     nf_down: int = 3          # floor falls with tau = 8 frames (tracks ~median, not minimum)
-    nf_up: int = 6            # floor rises with tau = 64 frames (1 s); x4 slower while active
+    nf_up: int = 5            # floor rises with tau = 32 frames (0.5 s); x4 slower while active
 
 
 class VadModel:

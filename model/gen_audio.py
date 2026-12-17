@@ -13,6 +13,7 @@ Noise: white, pink (1/f), brown-ish low-frequency rumble, and fan hum
 (mean power over the burst samples) vs the mean noise power.
 """
 import numpy as np
+from scipy.ndimage import uniform_filter1d
 from scipy.signal import lfilter
 
 FS = 16000
@@ -118,8 +119,7 @@ def noise_only(seed=0, noise_kind="white", dbfs=-46.0, dur=300.0, fs=FS, level_s
             g_db[m] = rng.uniform(-6, 6)
             s += L
         # 2 s cross-fades between levels
-        k = int(2 * fs)
-        g_db = np.convolve(g_db, np.ones(k) / k, "same")
+        g_db = uniform_filter1d(g_db, int(2 * fs), mode="nearest")
         x *= 10 ** (g_db / 20)
     pcm = np.clip(np.round(x), -32768, 32767).astype(np.int16)
     return {"pcm": pcm, "fs": fs, "onsets": np.array([]), "offsets": np.array([]),
