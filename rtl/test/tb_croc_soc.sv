@@ -66,6 +66,23 @@ module tb_croc_soc #(
   // - prints UART output to console (you can also write via uart_write_byte)
   // - internal GPIO loopback for helloworld test
 
+  // WSH-1 sensor models on the pinmux pads (gpio20-27): SPI IMU on CS0, SPI PPG on CS1,
+  // I2S microphone. They drive MISO (gpio22) and SD (gpio27); all other inputs come
+  // from the VIP.
+  logic [GpioCount-1:0] vip_gpio_in;
+  logic imu_miso, ppg_miso, mic_sd;
+  wsh_spi_dev_model #(.KIND(0), .FILE("../rtl/test/data/imu.hex"), .N(64)) i_imu (
+    .cs_n_i ( gpio_out[23] ), .sck_i ( gpio_out[20] ), .mosi_i ( gpio_out[21] ), .miso_o ( imu_miso ));
+  wsh_spi_dev_model #(.KIND(1), .FILE("../rtl/test/data/ppg.hex"), .N(64)) i_ppg (
+    .cs_n_i ( gpio_out[24] ), .sck_i ( gpio_out[20] ), .mosi_i ( gpio_out[21] ), .miso_o ( ppg_miso ));
+  wsh_i2s_mic_model #(.FILE("../rtl/test/data/audio.hex"), .N(256)) i_mic (
+    .sck_i ( gpio_out[25] ), .ws_i ( gpio_out[26] ), .sd_o ( mic_sd ));
+  always_comb begin
+    gpio_in     = vip_gpio_in;
+    gpio_in[22] = (!gpio_out[23] & imu_miso) | (!gpio_out[24] & ppg_miso);
+    gpio_in[27] = mic_sd;
+  end
+
   croc_vip #(
     .GpioCount ( GpioCount )
   ) i_vip (
@@ -81,7 +98,7 @@ module tb_croc_soc #(
     .uart_tx_i     ( uart_tx     ),
     .gpio_out_en_i ( gpio_out_en ),
     .gpio_out_i    ( gpio_out    ),
-    .gpio_in_o     ( gpio_in     )
+    .gpio_in_o     ( vip_gpio_in )
   );
 
   ////////////

@@ -30,9 +30,29 @@ module croc_soc import croc_pkg::*; #(
 
   logic synced_rst_n;
 
+  // WSH-1: watchdog bite -> SoC reset. The request is stretched by a counter that
+  // only the pad reset clears, so there is no loop through asynchronous resets.
+  logic       wdt_bite;
+  logic [3:0] wdt_rst_cnt_q;
+  logic       wdt_rst_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) begin
+      wdt_rst_cnt_q <= '0;
+      wdt_rst_q     <= 1'b0;
+    end else if (wdt_bite && wdt_rst_cnt_q == '0 && !wdt_rst_q) begin
+      wdt_rst_cnt_q <= 4'hF;
+      wdt_rst_q     <= 1'b1;
+    end else if (wdt_rst_cnt_q != '0) begin
+      wdt_rst_cnt_q <= wdt_rst_cnt_q - 4'd1;
+      wdt_rst_q     <= (wdt_rst_cnt_q != 4'd1);
+    end
+  end
+  logic soc_rst_n;
+  assign soc_rst_n = rst_ni & ~wdt_rst_q;
+
   rstgen i_rstgen (
     .clk_i,
-    .rst_ni,
+    .rst_ni ( soc_rst_n ),
     .test_mode_i ( testmode_i ),
     .rst_no      ( synced_rst_n ),
     .init_no     ()
@@ -46,9 +66,10 @@ sbr_obi_rsp_t user_sbr_obi_rsp;
 mgr_obi_req_t user_mgr_obi_req;
 mgr_obi_rsp_t user_mgr_obi_rsp;
 
-localparam int unsigned NumExternalIrqs = 4;
+localparam int unsigned NumExternalIrqs = 6; // WSH-1: fast IRQ lines 4-9
 logic [NumExternalIrqs-1:0] interrupts;
 logic [      GpioCount-1:0] gpio_in_sync;
+logic [      GpioCount-1:0] croc_gpio_o, croc_gpio_oe;  // before the WSH pinmux
 
 croc_domain #(
   .GpioCount       ( GpioCount       ),
@@ -69,8 +90,8 @@ croc_domain #(
   .uart_tx_o,
 
   .gpio_i,
-  .gpio_o,
-  .gpio_out_en_o,
+  .gpio_o         ( croc_gpio_o  ),
+  .gpio_out_en_o  ( croc_gpio_oe ),
 
   .gpio_in_sync_o ( gpio_in_sync ),
 
@@ -99,8 +120,13 @@ user_domain #(
   .user_mgr_obi_req_o ( user_mgr_obi_req ),
   .user_mgr_obi_rsp_i ( user_mgr_obi_rsp ),
 
-  .gpio_in_sync_i ( gpio_in_sync ),
-  .interrupts_o   ( interrupts   )
+  .gpio_in_sync_i ( gpio_in_sync  ),
+  .gpio_o_i       ( croc_gpio_o   ),
+  .gpio_oe_i      ( croc_gpio_oe  ),
+  .gpio_o         ( gpio_o        ),
+  .gpio_oe_o      ( gpio_out_en_o ),
+  .interrupts_o   ( interrupts    ),
+  .wdt_bite_o     ( wdt_bite      )
 );
 
 endmodule
