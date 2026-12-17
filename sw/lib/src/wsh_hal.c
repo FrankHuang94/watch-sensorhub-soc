@@ -114,3 +114,41 @@ void wsh_i2s_enable(int en) {
 }
 uint32_t wsh_i2s_level(void) { return WSH_I2S_STATUS & WSH_I2S_STATUS_LEVEL_MASK; }
 int16_t wsh_i2s_pop(void) { return (int16_t)WSH_I2S_RXDATA; }
+
+// ---- voice-activity detector and pre-roll ring
+void wsh_vad_start(uint32_t ring_base, uint32_t size, int ulaw, uint32_t irq_en) {
+    WSH_VAD_CTRL = WSH_VAD_CTRL_LP2_MASK;           // RING_EN 0 -> 1 below latches base/size/mode
+    WSH_VAD_IRQ_STATUS = 0xF;
+    WSH_VAD_IRQ_EN = irq_en;
+    WSH_VAD_RING_BASE = ring_base;
+    WSH_VAD_RING_SIZE = size;
+    WSH_VAD_CTRL = WSH_VAD_CTRL_EN_MASK | WSH_VAD_CTRL_LP2_MASK | WSH_VAD_CTRL_RING_EN_MASK |
+                   (ulaw ? WSH_VAD_CTRL_ULAW_MASK : 0);
+}
+
+uint32_t wsh_vad_stop(void) {
+    WSH_VAD_CTRL = WSH_VAD_CTRL_LP2_MASK;
+    return WSH_VAD_RING_WPTR;
+}
+
+uint8_t wsh_ulaw_encode(int16_t x) {
+    int32_t mag = x;
+    uint8_t mask = 0xFF;
+    if (mag < 0) {
+        mag = -mag;
+        mask = 0x7F;
+    }
+    if (mag > 32635)
+        mag = 32635;
+    mag += 0x84;
+    int seg = 0;
+    while (seg < 7 && mag > (0x100 << seg) - 1)   // segment ends 0xFF, 0x1FF, ... 0x7FFF
+        seg++;
+    return (uint8_t)(((seg << 4) | ((mag >> (seg + 3)) & 0xF)) ^ mask);
+}
+
+int16_t wsh_ulaw_decode(uint8_t u) {
+    u = (uint8_t)~u;
+    int32_t t = ((((int32_t)u & 0x0F) << 3) + 0x84) << ((u & 0x70) >> 4);
+    return (int16_t)((u & 0x80) ? (0x84 - t) : (t - 0x84));
+}

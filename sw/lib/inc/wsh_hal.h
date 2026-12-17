@@ -50,3 +50,14 @@ void wsh_i2s_init(uint8_t sck_div, int frame64, int right_slot);
 void wsh_i2s_enable(int en);
 uint32_t wsh_i2s_level(void);
 int16_t wsh_i2s_pop(void);
+
+// ---- voice-activity detector and pre-roll ring (docs/04-vad.md)
+// Starts the VAD with default thresholds; the ring writer streams every sample
+// (8-bit G.711 mu-law if ulaw, else 16-bit PCM) into [ring_base, ring_base + size).
+void wsh_vad_start(uint32_t ring_base, uint32_t size, int ulaw, uint32_t irq_en);
+// Stops the detector and the ring; returns RING_WPTR (byte offset of the next write).
+uint32_t wsh_vad_stop(void);
+// G.711 mu-law encoder, bit-identical to the hardware (and model/vad.py ulaw_encode)
+uint8_t wsh_ulaw_encode(int16_t x);
+// G.711 mu-law decoder (model/vad.py ulaw_decode)
+int16_t wsh_ulaw_decode(uint8_t u);

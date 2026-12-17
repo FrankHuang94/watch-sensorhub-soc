@@ -174,3 +174,26 @@ def test_run_system_onset_pointer():
     ons = [f for f in frames if f["onset"]]
     assert len(ons) >= 3 and all(f["onset_ptr"] == f["wptr"] for f in ons)
     assert frames[-1]["wptr"] == ((len(frames) * 256) % 8192)
+
+
+def test_firmware_ulaw_encoder_matches_model(tmp_path):
+    """sw/lib/src/wsh_hal.c wsh_ulaw_encode/decode == model/vad.py on every input."""
+    import re
+    import shutil
+    import subprocess
+    from pathlib import Path
+    from model.vad import ulaw_decode, ulaw_encode_np
+    cc = shutil.which("gcc") or shutil.which("cc")
+    if cc is None:
+        pytest.skip("no host C compiler")
+    src = (Path(__file__).resolve().parents[2] / "sw/lib/src/wsh_hal.c").read_text()
+    funcs = "".join(re.findall(r"^(?:uint8_t wsh_ulaw_encode|int16_t wsh_ulaw_decode)\(.*?^}\n", src, re.M | re.S))
+    c = tmp_path / "u.c"
+    c.write_text("#include <stdint.h>\n#include <stdio.h>\n" + funcs +
+                 "int main(void){for(int x=-32768;x<32768;x++)printf(\"%d\\n\",wsh_ulaw_encode((int16_t)x));"
+                 "for(int u=0;u<256;u++)printf(\"%d\\n\",wsh_ulaw_decode((uint8_t)u));return 0;}\n")
+    subprocess.run([cc, "-O2", "-o", str(tmp_path / "u"), str(c)], check=True)
+    out = np.array(subprocess.run([str(tmp_path / "u")], check=True, capture_output=True, text=True)
+                   .stdout.split(), dtype=np.int64)
+    assert np.array_equal(out[:65536], ulaw_encode_np(np.arange(-32768, 32768, dtype=np.int64)))
+    assert out[65536:].tolist() == [ulaw_decode(u) for u in range(256)]

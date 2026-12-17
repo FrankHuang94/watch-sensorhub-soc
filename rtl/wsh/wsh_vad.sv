@@ -137,7 +137,7 @@ module wsh_vad import wsh_regs_pkg::*; (
     else if (mag <= 16'h1FFF) seg = 3'd5;
     else if (mag <= 16'h3FFF) seg = 3'd6;
     else                      seg = 3'd7;
-    mant = 4'(mag >> (seg + 3'd3));
+    mant = 4'(mag >> ({1'b0, seg} + 4'd3));         // 4-bit sum: segments 5-7 shift by 8-10
     return {1'b0, seg, mant} ^ mask;
   endfunction
 

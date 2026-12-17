@@ -182,6 +182,7 @@
 ../rtl/wsh/wsh_spi_host.sv
 ../rtl/wsh/wsh_i2s_rx.sv
 ../rtl/wsh/wsh_signal_engine.sv
+../rtl/wsh/wsh_vad.sv
 ../rtl/croc_domain.sv
 ../rtl/user_domain.sv
 ../rtl/croc_soc.sv

@@ -59,6 +59,7 @@ sources:
       - rtl/wsh/wsh_spi_host.sv
       - rtl/wsh/wsh_i2s_rx.sv
       - rtl/wsh/wsh_signal_engine.sv
+      - rtl/wsh/wsh_vad.sv
       # Level 2
       - rtl/croc_domain.sv
       - rtl/user_domain.sv

@@ -36,11 +36,11 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
   localparam int unsigned PinSpiMiso = 22;
   localparam int unsigned PinI2sSd   = 27;
 
-  // ref_clk_i (32 kHz) and the manager port's response are unused until the
-  // VAD ring writer (Phase 4) masters the bus.
+  // ref_clk_i (32 kHz) is unused; the manager port's read data and ID are
+  // unused because the VAD ring writer only writes, with ID 0.
   logic unused;
-  assign unused = ref_clk_i ^ (|user_mgr_obi_rsp_i);
-  assign user_mgr_obi_req_o = '0;
+  assign unused = ref_clk_i ^ (|user_mgr_obi_rsp_i.r.rdata) ^ (|user_mgr_obi_rsp_i.r.rid) ^
+                  user_mgr_obi_rsp_i.r.r_optional;
 
   ////////////////////////////
   // User Subordinate DEMUX //
@@ -227,9 +227,42 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     .dbg_locked_o (), .dbg_hr_irq_o ()
   );
 
-  // The VAD (Phase 4) consumer of the I2S stream is not present yet.
-  logic unused_streams;
-  assign unused_streams = pcm_valid ^ (|pcm) ^ clk_vad ^ soft_rst[4];
+  // VAD + pre-roll ring writer: consumes the I2S PCM stream and masters the
+  // user-domain OBI manager port (word writes only, one outstanding).
+  // clk_vad is a gated copy of clk_i, so the OBI handshake is synchronous;
+  // firmware stops the ring (CTRL.RING_EN=0, RING_WPTR settles) before
+  // gating clk_vad (docs/04-vad.md).
+  logic        vad_irq, evt_onset, vad_req;
+  logic [31:0] vad_addr, vad_wdata;
+  wsh_vad i_vad (
+    .clk_i            ( clk_vad     ),
+    .rst_ni,
+    .clear_i          ( soft_rst[4] ),
+    `WSH_REG_PORTS(UserVad),
+    .pcm_valid_i      ( pcm_valid   ),
+    .pcm_i            ( pcm         ),
+    .mgr_req_o        ( vad_req     ),
+    .mgr_addr_o       ( vad_addr    ),
+    .mgr_wdata_o      ( vad_wdata   ),
+    .mgr_gnt_i        ( user_mgr_obi_rsp_i.gnt    ),
+    .mgr_rvalid_i     ( user_mgr_obi_rsp_i.rvalid ),
+    .mgr_err_i        ( user_mgr_obi_rsp_i.r.err  ),
+    .irq_o            ( vad_irq     ),
+    .evt_onset_o      ( evt_onset   ),
+    // debug trace ports are for the block test bench only
+    .dbg_z_valid_o    (), .dbg_z_o (), .dbg_frame_valid_o (), .dbg_energy_o (), .dbg_l_o (),
+    .dbg_nf_o         (), .dbg_speech_o (), .dbg_active_o (), .dbg_onset_o (), .dbg_wptr_o (),
+    .dbg_onset_ptr_o  ()
+  );
+
+  always_comb begin
+    user_mgr_obi_req_o         = '0;
+    user_mgr_obi_req_o.req     = vad_req;
+    user_mgr_obi_req_o.a.addr  = vad_addr;
+    user_mgr_obi_req_o.a.we    = 1'b1;
+    user_mgr_obi_req_o.a.be    = 4'hF;
+    user_mgr_obi_req_o.a.wdata = vad_wdata;
+  end
 
   logic host_wake;
   wsh_pinmux #(
@@ -250,7 +283,7 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     .i2s_sck_i   ( i2s_sck   ),
     .i2s_ws_i    ( i2s_ws    ),
     // [0] wrist raise [1] VAD onset [2] HR range [3] step goal [4] watchdog bark
-    .wake_evt_i  ( {wdt_bark, evt_goal, evt_hr, 1'b0, evt_wrist} ),
+    .wake_evt_i  ( {wdt_bark, evt_goal, evt_hr, evt_onset, evt_wrist} ),
     .host_wake_o ( host_wake )
   );
 
@@ -264,6 +297,7 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     interrupts_o[2] = se_irq_imu;
     interrupts_o[3] = se_irq_ppg;
     interrupts_o[4] = i2s_irq;
+    interrupts_o[5] = vad_irq;
   end
 
   logic unused_wake;
