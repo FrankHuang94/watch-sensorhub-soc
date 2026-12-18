@@ -1,0 +1,10 @@
+// Copyright 2026 WSH-1 contributors
+// Solderpad Hardware License, Version 0.51, see LICENSE for details.
+// SPDX-License-Identifier: SHL-0.51
+//
+// WSH-1 Phase 6 (scripts/power.sh): trace only the nets between cells. Power
+// analysis needs the switching of each cell's pins, not the internals of the
+// standard-cell and SRAM behavioural models, which would multiply the trace size.
+`verilator_config
+tracing_off -file "*/ez130_8t.v"
+tracing_off -file "*/RM_IHPSG13_*"

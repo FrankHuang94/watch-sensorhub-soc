@@ -73,7 +73,12 @@ report_clock_properties > $out/clocks.rpt
 report_checks -unconstrained -path_delay max -group_path_count 3 > $out/unconstrained.rpt
 
 if {[info exists ::env(SAIF)]} {
-    set_power_activity -input -activity 0.1
+    # Real-life clocks for power (timing above uses Croc's conservative ones):
+    # the debug port is idle in a deployed watch (the testbench toggles TCK
+    # continuously) and the reference clock is a 32.768 kHz crystal, not 20 MHz.
+    create_clock -name clk_jtg -period 1e9 [get_ports jtag_tck_i]
+    create_clock -name clk_rtc -period 30517.578 [get_ports ref_clk_i]
+    set_power_activity -input -activity 0.0
     read_saif -scope $::env(SAIF_SCOPE) $::env(SAIF)
     report_power -corner tt > $::env(POWER_OUT)
     report_activity_annotation > $::env(POWER_OUT).annotation

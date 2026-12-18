@@ -11,18 +11,21 @@
 #                    equal the golden models; CPU sleep >= 90 %; wake latencies
 #   Croc             Croc's own firmware tests (not with --quick)
 #   unit             scripts/run_unit_tests.sh (not with --no-unit)
-# Usage: scripts/regress.sh [--quick] [--no-unit] [--no-build] [--only <name>]
+#   gate level       with --gl: reset/periph/se/vad/watchdog firmware on the synthesized
+#                    netlist (yosys/out; run yosys/run_synthesis.sh --synth first)
+# Usage: scripts/regress.sh [--quick] [--no-unit] [--no-build] [--gl] [--only <name>]
 # Logs: build/regress/<test>.log (read them with grep/tail). Exit 1 on any failure.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 OUT=$ROOT/build/regress
-QUICK=0; UNIT=1; BUILD=1; ONLY=""
+QUICK=0; UNIT=1; BUILD=1; GL=0; ONLY=""
 while [[ $# -gt 0 ]]; do
   case $1 in
     --quick) QUICK=1 ;;
     --no-unit) UNIT=0 ;;
     --no-build) BUILD=0 ;;
+    --gl) GL=1 ;;
     --only) ONLY=$2; shift ;;
     *) echo "unknown option $1"; exit 2 ;;
   esac
@@ -80,6 +83,21 @@ if [[ $QUICK == 0 ]]; then
            test/test_obi_timer test/test_soc_ctrl test/test_uart; do
     soc_test "croc_$(basename "$t")" "$t" "$OK"
   done
+fi
+
+if [[ $GL == 1 ]]; then
+  echo "== gate-level firmware tests (synthesized netlist)"
+  if [[ $BUILD == 1 ]]; then
+    (cd verilator && ./run_verilator.sh --build-netlist) >"$OUT/build_gl.log" 2>&1 ||
+      { echo "netlist build failed (build/regress/build_gl.log)"; exit 1; }
+  fi
+  SIM_RTL=$SIM
+  SIM=$ROOT/verilator/obj_dir_netlist_yosys/Vtb_croc_soc
+  soc_test gl_reset    test/test_wsh_reset  "$OK"
+  soc_test gl_periph   test/test_wsh_periph "$OK"
+  soc_test gl_se       test/test_wsh_se     "$OK"
+  soc_test gl_vad      test/test_wsh_vad    "$OK"
+  SIM=$SIM_RTL
 fi
 
 if [[ -n $HUB_PID ]]; then
