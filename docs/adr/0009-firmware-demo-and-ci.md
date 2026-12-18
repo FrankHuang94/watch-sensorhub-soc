@@ -52,7 +52,11 @@ not fixed by the spec.
    `scripts/setup_cloud.sh --tools`. It runs the register-map and trace
    freshness checks, model tests, lint, every cocotb bench on its quick trace
    subset, all formal proofs, and one SoC firmware test (`test_wsh_vad`).
-   Measured: 9 min 42 s. The full trace suites, the 6 s hub demo and Croc's
+   Measured: 7.8-9.7 min. It runs once per push (a pull request shows that
+   run). Docker Hub fetches are retried with backoff and the tool layers are
+   cached between runs (key: the setup script, i.e. the pinned digests): one
+   early run failed when Docker Hub answered every download with HTTP 400. The
+   full trace suites, the 6 s hub demo and Croc's
    tests run in `scripts/regress.sh` on the development VM (~18 min).
    *Alternative:* the full suites in a nightly CI job; easy to add later.
 7. **Register-map corrections found by the new reset test.** `SE_IMU_DBG_THR`

@@ -17,7 +17,7 @@ one regression script, and a continuous-integration (CI) job on GitHub.
 | `rtl/test/wsh_tb_monitor.sv` | testbench monitor: CPU sleep cycles and per-event wake latency, independent of the firmware |
 | `sw/test/test_wsh_reset.c`, `test_wsh_wdt.c` | reset values of all 90 readable registers; the watchdog end to end, including the chip reset |
 | `scripts/regress.sh` | the SoC regression: 5 WSH firmware tests, the demo, 8 Croc tests, all unit tests |
-| `.github/workflows/wsh-ci.yml` | CI: lint, unit tests, one SoC test; **9 min 42 s**, green |
+| `.github/workflows/wsh-ci.yml` | CI: lint, unit tests, one SoC test; **< 10 min**, green |
 
 A few terms:
 - **`wfi` (wait for interrupt)**: a RISC-V instruction that stops the CPU until an interrupt arrives. The CPU uses almost no dynamic power while it waits.
@@ -59,7 +59,7 @@ The firmware sets everything up and then does almost nothing:
 | End-to-end results in SoC sim equal the golden models exactly | **PASS** | `scripts/check_hub.py` on `scripts/regress.sh` output: all 9 events (2 step goals, 1 wrist raise, 1 PPG lock, 3 HR alerts, 2 speech onsets) with their sample indices, and 12 final values (steps, wrist raises, walking, IMU filter output, beats, BPM, lock, onsets, noise floor, frame energy, VAD state). 300 IMU + 600 PPG + 97,710 audio samples |
 | CPU asleep ≥ 90 % of simulated time (measured) | **PASS** | **99.12 %** of 50.0 M cycles (testbench monitor, CVE2 `core_busy_o` low) |
 | Wake latencies documented | **PASS** | table below; HOST_WAKE 2 cycles (spec R13: ≤ 2) |
-| CI green | **PASS** | `wsh-ci` on GitHub, 9 min 42 s (toolchain 34 s, unit tests 7 min 39 s, SoC test 63 s) |
+| CI green | **PASS** | `wsh-ci` on GitHub, 7 min 50 s (toolchain 43 s, unit tests 5 min 15 s, SoC test 44 s); Croc's own `simulation` job green again too |
 | Regression covers reset values, each peripheral, steps/BPM/VAD wake, wake latency, watchdog | **PASS** | `scripts/regress.sh`: reset, periph, se, vad, watchdog, hub, 8 Croc tests, unit tests |
 
 ### Wake latency, measured
@@ -125,7 +125,18 @@ one SoC test.
    that yosys, openroad and klayout need, and the `click` package sby needs.
    The VM image happened to have them. The setup script now installs every
    library the tool binaries load (from `ldd`, mapped to packages), so CI and
-   VM get the same toolchain from the same script.
+   VM get the same toolchain from the same script. Later one run failed
+   because Docker Hub refused every download (HTTP 400), and this VM saw
+   "429 Too Many Requests": anonymous downloads are rate-limited per IP
+   address, which CI runners share. Downloads are now retried with backoff and
+   CI caches the tools between runs.
+8. **Croc's own CI had been red since Phase 2.** Its simulation job expected
+   the original core string (`RV32CIU`) and SRAM size. Both changed on purpose
+   (decisions D1, D2), so the expected lines were updated. It also needed the
+   new tests to fit its 120 s limit (`+nowave`) and to work without a special
+   switch after a watchdog reset. Croc's *backend* job still fails: its
+   floorplan names the old 512-word SRAM macro. That is physical-design work
+   for Phases 6-7.
 
 ## Questions an engineering leader would ask
 
