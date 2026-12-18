@@ -75,7 +75,7 @@ module tb_croc_soc #(
     .cs_n_i ( gpio_out[23] ), .sck_i ( gpio_out[20] ), .mosi_i ( gpio_out[21] ), .miso_o ( imu_miso ));
   wsh_spi_dev_model #(.KIND(1), .FILE("../rtl/test/data/ppg.hex"), .N(64)) i_ppg (
     .cs_n_i ( gpio_out[24] ), .sck_i ( gpio_out[20] ), .mosi_i ( gpio_out[21] ), .miso_o ( ppg_miso ));
-  wsh_i2s_mic_model #(.FILE("../rtl/test/data/audio.hex"), .N(256)) i_mic (
+  wsh_i2s_mic_model #(.FILE("../rtl/test/data/audio.hex"), .N(2048)) i_mic (
     .sck_i ( gpio_out[25] ), .ws_i ( gpio_out[26] ), .sd_o ( mic_sd ));
   always_comb begin
     gpio_in     = vip_gpio_in;

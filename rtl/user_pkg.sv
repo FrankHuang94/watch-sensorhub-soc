@@ -31,10 +31,11 @@ package user_pkg;
     UserAon    = 3,
     UserSpi    = 4,
     UserI2s    = 5,
-    UserSe     = 6
+    UserSe     = 6,
+    UserVad    = 7
   } user_demux_outputs_e;
 
-  localparam int unsigned NumWshBlocks = 6;
+  localparam int unsigned NumWshBlocks = 7;
 
   /// Address rules given to user domain demultiplexer: one 4 KiB window per WSH block
   localparam croc_pkg::addr_map_rule_t [NumWshBlocks-1:0] UserAddrMap = '{
@@ -43,7 +44,8 @@ package user_pkg;
     '{ idx: UserAon,    start_addr: wsh_regs_pkg::AON_BASE,    end_addr: wsh_regs_pkg::AON_BASE    + 32'h1000 },
     '{ idx: UserSpi,    start_addr: wsh_regs_pkg::SPI_BASE,    end_addr: wsh_regs_pkg::SPI_BASE    + 32'h1000 },
     '{ idx: UserI2s,    start_addr: wsh_regs_pkg::I2S_BASE,    end_addr: wsh_regs_pkg::I2S_BASE    + 32'h1000 },
-    '{ idx: UserSe,     start_addr: wsh_regs_pkg::SE_BASE,     end_addr: wsh_regs_pkg::SE_BASE     + 32'h1000 }
+    '{ idx: UserSe,     start_addr: wsh_regs_pkg::SE_BASE,     end_addr: wsh_regs_pkg::SE_BASE     + 32'h1000 },
+    '{ idx: UserVad,    start_addr: wsh_regs_pkg::VAD_BASE,    end_addr: wsh_regs_pkg::VAD_BASE    + 32'h1000 }
   };
   // All addresses outside the defined address rules go to the error subordinate
 

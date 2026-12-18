@@ -27,6 +27,15 @@ Per frame (every 256 samples):
 
 The recursive high-pass is evaluated sample by sample (integer-exact); the
 squares and frame sums use numpy int64, which is exact for these widths.
+
+Pre-roll ring (ADR 0004), recorded from the raw input samples x:
+  ULAW=1: each sample -> one G.711 mu-law byte; ULAW=0: two bytes (s16 LE)
+  bytes are packed little-endian into 32-bit words; every completed word is
+  written to RING_BASE + (word offset). RING_WPTR = byte offset of the next byte
+  to produce (wraps at RING_SIZE, raising RING_WRAP). RING_ONSET_PTR = RING_WPTR
+  right after the last sample of the frame that declared an onset.
+  RING_BASE / RING_SIZE are latched when the ring is enabled; the size is
+  rounded down to a multiple of 4 (minimum 4).
 """
 from dataclasses import dataclass
 
@@ -36,6 +45,111 @@ from .fxp import asr, check_range, log2_q4
 
 FRAME = 256
 HP_FRAC = 4
+ULAW_BIAS = 0x84
+ULAW_CLIP = 32635
+_SEG_END = (0xFF, 0x1FF, 0x3FF, 0x7FF, 0xFFF, 0x1FFF, 0x3FFF, 0x7FFF)
+
+
+def ulaw_encode(x: int) -> int:
+    """ITU-T G.711 mu-law encoder (16-bit linear in, 8-bit code out), integer
+    reference algorithm (as in the classic Sun g711.c linear2ulaw)."""
+    if x < 0:
+        mag, mask = -x, 0x7F
+    else:
+        mag, mask = x, 0xFF
+    if mag > ULAW_CLIP:
+        mag = ULAW_CLIP
+    mag += ULAW_BIAS
+    seg = 0
+    while seg < 8 and mag > _SEG_END[seg]:
+        seg += 1
+    if seg >= 8:                       # cannot happen after clipping; kept for fidelity
+        return 0x7F ^ mask
+    return ((seg << 4) | ((mag >> (seg + 3)) & 0xF)) ^ mask
+
+
+def ulaw_encode_np(x: np.ndarray) -> np.ndarray:
+    """Vectorized ulaw_encode, bit-identical (tested)."""
+    x = np.asarray(x, dtype=np.int64)
+    mask = np.where(x < 0, 0x7F, 0xFF)
+    mag = np.minimum(np.abs(x), ULAW_CLIP) + ULAW_BIAS
+    seg = np.searchsorted(np.array(_SEG_END), mag, side="left")      # first seg_end >= mag
+    code = (seg << 4) | ((mag >> (seg + 3)) & 0xF)
+    return (code ^ mask).astype(np.int64)
+
+
+def ulaw_decode(u: int) -> int:
+    """G.711 mu-law decoder (for tests and the AP side)."""
+    u = ~u & 0xFF
+    t = (((u & 0x0F) << 3) + ULAW_BIAS) << ((u & 0x70) >> 4)
+    return ULAW_BIAS - t if u & 0x80 else t - ULAW_BIAS
+
+
+class PrerollRing:
+    """Bit-exact model of the wsh_vad ring writer."""
+
+    def __init__(self, base=0x10002000, size=8192, ulaw=True):
+        self.base = base & ~3
+        self.size = max(4, size & ~3)
+        self.ulaw = ulaw
+        self.wptr = 0          # byte offset of the next byte to produce
+        self.wraps = 0
+        self.mem = {}          # word address -> data (final contents)
+        self.n_writes = 0
+        self.chk = 0           # sum over writes of ((addr ^ data) * index) mod 2^32, index from 1
+        self._carry = []       # bytes of the partial word (pack register)
+
+    def _bytes(self, x):
+        x = np.asarray(x, dtype=np.int64)
+        if self.ulaw:
+            return ulaw_encode_np(x)
+        u = x & 0xFFFF
+        return np.stack([u & 0xFF, u >> 8], axis=1).reshape(-1)
+
+    def push(self, x) -> np.ndarray:
+        """Feed raw samples; returns RING_WPTR after each sample (int64 array)."""
+        b = self._bytes(x)
+        full = np.concatenate([np.array(self._carry, dtype=np.int64), b])
+        w0 = self.wptr - len(self._carry)                 # word-aligned offset of full[0]
+        m = len(full) // 4
+        if m:
+            q = full[:4 * m].reshape(m, 4)
+            words = q[:, 0] | (q[:, 1] << 8) | (q[:, 2] << 16) | (q[:, 3] << 24)
+            offs = (w0 + 4 * np.arange(m, dtype=np.int64)) % self.size
+            addrs = self.base + offs
+            idxs = np.arange(self.n_writes + 1, self.n_writes + 1 + m, dtype=np.uint64)
+            mixed = ((addrs ^ words) & 0xFFFFFFFF).astype(np.uint64)
+            self.chk = int((self.chk + int((mixed * idxs).sum(dtype=np.uint64))) & 0xFFFFFFFF)
+            self.mem.update(zip(addrs.tolist(), words.tolist()))
+            self.n_writes += m
+        self._carry = full[4 * m:].tolist()
+        step = 1 if self.ulaw else 2
+        after = (self.wptr + step * np.arange(1, len(b) // step + 1, dtype=np.int64))
+        self.wraps += int((self.wptr + len(b)) // self.size)
+        self.wptr = int((self.wptr + len(b)) % self.size)
+        return after % self.size
+
+    def push_ref(self, x) -> list:
+        """Per-byte reference implementation (slow); used by tests to validate push()."""
+        out = []
+        step = 1 if self.ulaw else 2
+        for v in np.asarray(x, dtype=np.int64).tolist():
+            bs = [ulaw_encode(v)] if self.ulaw else [v & 0xFF, (v >> 8) & 0xFF]
+            for byte in bs:
+                self._carry.append(byte)
+                if (self.wptr & 3) == 3:
+                    w = sum(c << (8 * k) for k, c in enumerate(self._carry))
+                    a = self.base + (self.wptr & ~3)
+                    self.n_writes += 1
+                    self.chk = (self.chk + ((a ^ w) & 0xFFFFFFFF) * self.n_writes) & 0xFFFFFFFF
+                    self.mem[a] = w
+                    self._carry = []
+                self.wptr += 1
+                if self.wptr == self.size:
+                    self.wptr = 0
+                    self.wraps += 1
+            out.append(self.wptr)
+        return out
 
 
 @dataclass
@@ -134,3 +248,24 @@ class VadModel:
             e, self.acc, self.n = self.acc, 0, 0
             return self.frame(e)
         return None
+
+
+def run_system(pcm, p: VadParams = VadParams(), ring: PrerollRing = None):
+    """VAD + pre-roll ring as wsh_vad implements them. Returns per-frame dicts with
+    the frame decision plus `wptr` (ring pointer after the frame's last sample) and
+    `onset_ptr` (RING_ONSET_PTR after this frame), and the ring (or None)."""
+    pcm = np.asarray(pcm, dtype=np.int64)
+    m = VadModel(p)
+    frames = m.run(pcm)
+    if ring is not None:
+        ptrs = ring.push(pcm)
+    else:
+        ptrs = np.zeros(len(pcm), dtype=np.int64)
+    onset_ptr = 0
+    for k, f in enumerate(frames):
+        f["wptr"] = int(ptrs[FRAME * k + FRAME - 1])
+        if f["onset"]:
+            onset_ptr = f["wptr"]
+        f["onset_ptr"] = onset_ptr
+    return frames, ring
+

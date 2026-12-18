@@ -134,3 +134,66 @@ def test_acceptance_quick():
     from model.evaluate import evaluate, summarize
     ok, _, acc = summarize(evaluate(quick=True))
     assert ok, {k: v for k, v in acc.items() if not v[0]}
+
+
+# ------------------------------------------------------------- VAD pre-roll (Phase 4)
+def test_ulaw_vectorized_equals_reference_everywhere():
+    from model.vad import ulaw_encode, ulaw_encode_np
+    xs = np.arange(-32768, 32768)
+    assert np.array_equal(ulaw_encode_np(xs), np.array([ulaw_encode(int(v)) for v in xs]))
+
+
+def test_ulaw_known_codes_and_roundtrip():
+    from model.vad import ulaw_decode, ulaw_encode
+    assert [ulaw_encode(v) for v in (0, 1, -1, 32767, -32768)] == [0xFF, 0xFF, 0x7F, 0x80, 0x00]
+    for v in range(-32768, 32768, 37):
+        assert abs(ulaw_decode(ulaw_encode(v)) - v) <= max(abs(v) * 0.032, 8)
+
+
+@pytest.mark.parametrize("ulaw", [True, False])
+@pytest.mark.parametrize("size", [4, 12, 100, 8192, 8195])
+def test_ring_fast_equals_reference(ulaw, size):
+    import random
+    from model.vad import PrerollRing
+    rng = random.Random(size)
+    x = np.array([rng.randint(-32768, 32767) for _ in range(2000)])
+    r1, r2 = PrerollRing(size=size, ulaw=ulaw), PrerollRing(size=size, ulaw=ulaw)
+    ptrs, i = [], 0
+    while i < len(x):
+        n = rng.randint(1, 300)
+        ptrs += list(r1.push(x[i:i + n]))
+        i += n
+    assert ptrs == r2.push_ref(x)
+    assert (r1.mem, r1.chk, r1.n_writes, r1.wraps, r1.wptr) == (r2.mem, r2.chk, r2.n_writes, r2.wraps, r2.wptr)
+
+
+def test_run_system_onset_pointer():
+    from model.vad import PrerollRing, run_system
+    d = ga.scene(seed=3, noise_kind="white", snr_db=20, n_bursts=3)
+    frames, ring = run_system(d["pcm"], ring=PrerollRing(size=8192))
+    ons = [f for f in frames if f["onset"]]
+    assert len(ons) >= 3 and all(f["onset_ptr"] == f["wptr"] for f in ons)
+    assert frames[-1]["wptr"] == ((len(frames) * 256) % 8192)
+
+
+def test_firmware_ulaw_encoder_matches_model(tmp_path):
+    """sw/lib/src/wsh_hal.c wsh_ulaw_encode/decode == model/vad.py on every input."""
+    import re
+    import shutil
+    import subprocess
+    from pathlib import Path
+    from model.vad import ulaw_decode, ulaw_encode_np
+    cc = shutil.which("gcc") or shutil.which("cc")
+    if cc is None:
+        pytest.skip("no host C compiler")
+    src = (Path(__file__).resolve().parents[2] / "sw/lib/src/wsh_hal.c").read_text()
+    funcs = "".join(re.findall(r"^(?:uint8_t wsh_ulaw_encode|int16_t wsh_ulaw_decode)\(.*?^}\n", src, re.M | re.S))
+    c = tmp_path / "u.c"
+    c.write_text("#include <stdint.h>\n#include <stdio.h>\n" + funcs +
+                 "int main(void){for(int x=-32768;x<32768;x++)printf(\"%d\\n\",wsh_ulaw_encode((int16_t)x));"
+                 "for(int u=0;u<256;u++)printf(\"%d\\n\",wsh_ulaw_decode((uint8_t)u));return 0;}\n")
+    subprocess.run([cc, "-O2", "-o", str(tmp_path / "u"), str(c)], check=True)
+    out = np.array(subprocess.run([str(tmp_path / "u")], check=True, capture_output=True, text=True)
+                   .stdout.split(), dtype=np.int64)
+    assert np.array_equal(out[:65536], ulaw_encode_np(np.arange(-32768, 32768, dtype=np.int64)))
+    assert out[65536:].tolist() == [ulaw_decode(u) for u in range(256)]
