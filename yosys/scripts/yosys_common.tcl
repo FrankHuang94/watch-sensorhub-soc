@@ -13,6 +13,12 @@ set sv_flist   "src/croc.flist"
 set out_dir    out
 set tmp_dir    tmp
 set rep_dir    reports
+# WSH-1: WSH_SYN_DIR=<dir> puts out/ tmp/ reports/ under <dir> (side-by-side experiments)
+if {[info exists ::env(WSH_SYN_DIR)]} {
+    set out_dir $::env(WSH_SYN_DIR)/out
+    set tmp_dir $::env(WSH_SYN_DIR)/tmp
+    set rep_dir $::env(WSH_SYN_DIR)/reports
+}
 
 # global variables imported from environment variables (if set)
 # define with scheme: <local-var> { <ENVVAR>  <fallback> }

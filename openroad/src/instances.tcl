@@ -23,7 +23,8 @@ set USER            i_croc_soc/i_user
 set IBEX            $CROC/i_core_wrap.i_ibex
 set SRAM            $CROC/gen_sram_bank
 set JTAG            $CROC/i_dmi_jtag
-set SRAM_512x32     gen_512x32xBx1.i_cut
+# WSH-1: 16 KiB SRAM = 2 banks of 2048 x 32 (ADR 0002); was gen_512x32xBx1
+set SRAM_512x32     gen_2048x32xBx1.i_cut
 
 # memory banks
 set sram {\[0\].i_sram/}
