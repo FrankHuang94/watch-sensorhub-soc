@@ -9,6 +9,10 @@
 
 #include <stdint.h>
 
+// Generated: exempt from clang-format (aligning every #define would reflow the whole
+// file whenever one register name changes).
+// clang-format off
+
 #define WSH_REG32(addr) (*(volatile uint32_t *)(uintptr_t)(addr))
 
 #define WSH_IRQ_AON      20  // fast IRQ line 4
@@ -731,3 +735,5 @@
 #define WSH_VAD_RING_ONSET_PTR_RESET 0x00000000u
 #define WSH_VAD_RING_ONSET_PTR_OFFSET_LSB 0
 #define WSH_VAD_RING_ONSET_PTR_OFFSET_MASK 0x0000FFFFu
+
+// clang-format on

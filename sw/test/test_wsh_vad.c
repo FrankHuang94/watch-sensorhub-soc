@@ -55,12 +55,11 @@ int main() {
     asm volatile("csrr %0, mip" : "=r"(mip));
     uint32_t wptr = wsh_vad_stop();
     wsh_i2s_enable(0);
-    printf("[WSH] VAD ran %x frames, RING_WPTR 0x%x, onsets %x\n", WSH_VAD_N_FRAMES, wptr,
-           WSH_VAD_ONSET_COUNT);
+    printf("[WSH] VAD ran %x frames, RING_WPTR 0x%x, onsets %x\n", WSH_VAD_N_FRAMES, wptr, WSH_VAD_ONSET_COUNT);
 
     // which microphone sample did the VAD start on? (ring bytes vs. the C encoder)
     volatile uint8_t *ring = (volatile uint8_t *)RING_BASE;
-    int base = -1;
+    int base               = -1;
     for (int b = 0; b < WSH_VAD_N_BASES && base < 0; b++) {
         base = b;
         for (int i = 0; i < 16; i++)
@@ -69,8 +68,7 @@ int main() {
                 break;
             }
     }
-    if (base < 0)
-        return fail(1, "ring start not found in the trace");
+    if (base < 0) return fail(1, "ring start not found in the trace");
     for (unsigned i = 0; i < WSH_VAD_N_FRAMES * FRAME; i++)
         if (ring[i] != wsh_ulaw_encode(wsh_vad_audio[base + i])) {
             printf("[WSH] byte 0x%x: ring 0x%x C 0x%x\n", i, ring[i], wsh_ulaw_encode(wsh_vad_audio[base + i]));
@@ -94,12 +92,10 @@ int main() {
         return fail(5, "ONSET interrupt not pending at the core (mip[25])");
     if (!(WSH_PINMUX_WAKE_STATUS & WSH_PINMUX_WAKE_STATUS_VAD_ONSET_MASK))
         return fail(6, "VAD onset wake event not latched");
-    if (WSH_VAD_IRQ_STATUS & WSH_VAD_IRQ_STATUS_BUS_ERR_MASK)
-        return fail(7, "ring bus error");
+    if (WSH_VAD_IRQ_STATUS & WSH_VAD_IRQ_STATUS_BUS_ERR_MASK) return fail(7, "ring bus error");
     WSH_VAD_IRQ_STATUS = 0xF;
     asm volatile("csrr %0, mip" : "=r"(mip));
-    if (mip & (1u << 25))
-        return fail(8, "VAD interrupt still pending after W1C");
+    if (mip & (1u << 25)) return fail(8, "VAD interrupt still pending after W1C");
     printf("[WSH] onset at frame %x, RING_ONSET_PTR 0x%x, IRQ 25 + HOST_WAKE event seen\n", WSH_VAD_ONSET_FRAME,
            FRAME * (WSH_VAD_ONSET_FRAME + 1));
     printf("[WSH] PASS\n");

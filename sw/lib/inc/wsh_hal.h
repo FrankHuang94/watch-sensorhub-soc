@@ -11,10 +11,10 @@
 #include "wsh_regs.h"
 
 // ---- clocks and pins
-#define WSH_CLK_SPI (1u << 0)
-#define WSH_CLK_SE  (1u << 2)
-#define WSH_CLK_I2S (1u << 3)
-#define WSH_CLK_VAD (1u << 4)
+#define WSH_CLK_SPI   (1u << 0)
+#define WSH_CLK_SE    (1u << 2)
+#define WSH_CLK_I2S   (1u << 3)
+#define WSH_CLK_VAD   (1u << 4)
 #define WSH_PINS_SPI  (1u << 0)
 #define WSH_PINS_I2S  (1u << 1)
 #define WSH_PINS_WAKE (1u << 2)
