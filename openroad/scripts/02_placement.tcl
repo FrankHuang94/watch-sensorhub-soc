@@ -75,7 +75,11 @@ set_thread_count 8
 
 # Rough placement to get parasitics from steiner-tree estimate so we can run repair_timing
 utl::report "Global Placement (1)"
-global_placement -density 0.70
+# WSH-1 (ADR 0011): WSH_PLACE_DENSITY, default 0.55. Croc's 0.70 suits its small design
+# (26 % utilization); at WSH-1's ~44 % it packs cells into a dense blob that detailed
+# routing cannot clear (9,418 Metal2-4 violations after 5 iterations).
+set placeDensity [expr {[info exists ::env(WSH_PLACE_DENSITY)] ? $::env(WSH_PLACE_DENSITY) : 0.55}]
+global_placement -density $placeDensity
 report_metrics "02-02_${proj_name}.gpl1"
 report_image "02-02_${proj_name}.gpl1" true true
 save_checkpoint 02-02_${proj_name}.gpl1
@@ -100,7 +104,7 @@ save_checkpoint 02-02_${proj_name}.gpl1_repaired
 
 # Actual global placement with routability and timing driven
 utl::report "Global Placement (2)"
-global_placement -density 0.70 \
+global_placement -density $placeDensity \
                  -routability_driven \
                  -routability_check_overflow 0.30 \
                  -timing_driven
