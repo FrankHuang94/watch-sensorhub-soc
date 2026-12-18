@@ -39,9 +39,14 @@ set sramArrayPowerStripeOffset 125
 set tpg1Width   3
 set tpg1Spacing 4
 set tpg1Pitch   $westPitch
-set tpg1Offset  48.54
-# WSH-1: as many straps as fit below the lower SRAM (bank1), one pitch clear of its stripes
-set tpg1Straps  [expr {int(floor(($bank1Y - $core_bottomY - $tpg1Offset) / $tpg1Pitch))}]
+# WSH-1 (ADR 0011): the general straps cover the logic band between the banks. They stay on
+# Croc's pad-aligned grid (48.54 + k * pitch), start half a pitch above bank1's top edge and
+# end below bank0's logic stripe, like Croc's.
+set tpg1Offset0 48.54
+set tpg1K0      [expr {int(ceil(($bank1Y + $RamSize512x32_H - $core_bottomY + $tpg1Pitch / 2.0 - $tpg1Offset0) / $tpg1Pitch))}]
+set tpg1Offset  [expr {$tpg1Offset0 + $tpg1K0 * $tpg1Pitch}]
+set tpg1Straps  [expr {int(floor(($bankY - $core_bottomY - $tpg1Offset) / $tpg1Pitch))}]
+utl::report "TopMetal1 core straps: offset $tpg1Offset pitch $tpg1Pitch count $tpg1Straps"
 
 # Metal4 core stripes: one rail per pad pitch, centered on the pads
 set pg4Width       1
