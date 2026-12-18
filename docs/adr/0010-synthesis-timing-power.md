@@ -1,6 +1,6 @@
 # ADR 0010: Synthesis recipe, 50 MHz constraints, pre-layout timing and power method
 
-- Status: accepted (Phase 6, 2026-12-18). **Owner review requested** for items 1 and 3.
+- Status: accepted (Phase 6, 2026-12-18). **Owner review requested** for items 1, 3 and 5.
 
 ## Context
 
@@ -59,5 +59,28 @@ delay-oriented whatever the clock. ABC is the logic-mapping tool inside Yosys.
    the typical corner. The testbench clock is 20 MHz, so the time values are
    rescaled ×0.4 to the chip's 50 MHz: same work per cycle, 2.5× the rate.
    Standard-cell and SRAM model internals are not traced; their pins are.
+   OpenSTA annotates *cell pins*, not nets, and rejects names containing ':'
+   or starting with '$'. So `scripts/saif_window.py` renames them (and the
+   simulated netlist the same way), and `scripts/saif_to_pins.py` puts each
+   net's activity on every pin it connects: 193,052 of 193,955 pins come from
+   simulation. For power only, the JTAG clock is idle and the reference clock
+   is the real 32.768 kHz.
    *Not included before layout:* clock-tree buffers and wire capacitance,
    which add to the clock power after Phase 7.
+5. **Power result and the decision it raises (D13).** S1/S2/S3 = 4.80 / 6.58 /
+   7.58 mW (≈ 4.2 / 6.0 / 7.0 without the testbench's busy JTAG port), against
+   targets of 1.5 / 2.0 / 3.0 mW. Over 80 % is clock power in idle flip-flops:
+   - the CPU core keeps its clock during `wfi` (1.6 mW): CVE2 has no clock gate;
+   - Croc's UART, GPIO, timers and debug module are always clocked (~1.6 mW);
+   - whole-block WSH gates run the datapaths at 50 MHz while they are busy
+     ~0.01 % of the time (up to 3 mW).
+
+   Proposed fixes, in order:
+   1. gate the core clock in `core_wrap` while the core sleeps (a core
+      configuration change, so it gets its own ADR);
+   2. enable each WSH datapath clock only while a sample is in flight;
+   3. gate idle Croc peripherals and the debug module;
+   4. a slower idle clock.
+
+   Not done in Phase 6, whose task is to measure. The owner decides whether
+   to do them before layout (Phase 7) or after.

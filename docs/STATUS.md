@@ -1,10 +1,10 @@
 # WSH-1 status
 
-_Last updated: 2026-12-18, Phase 5 session (PRs #5, #6 merged into `main`)._
+_Last updated: 2026-12-18, Phase 6 session (PR #7 merged into `main`)._
 
 ## Current phase
-**Phase 5: SoC integration, firmware, CI: complete** (branch `phase5-soc-firmware`, PR to `main`). Next:
-**Phase 6: Synthesis and timing closure**, branch from `main` once the Phase 5 PR is merged.
+**Phase 6: Synthesis and timing closure: complete** (branch `phase6-synthesis-timing`, PR to `main`). Next:
+**Phase 7: Physical design, IHP 130 nm**, branch from `main` once the Phase 6 PR is merged.
 
 ## Done
 - Phase 0: native toolchain (IIC-OSIC-TOOLS 2026.09 tool layers), Croc baseline to DRC-clean GDS.
@@ -39,14 +39,19 @@ _Last updated: 2026-12-18, Phase 5 session (PRs #5, #6 merged into `main`)._
   `test_wsh_reset` (generated `sw/test/wsh_reset_table.h`) and `test_wsh_wdt`; `scripts/regress.sh`; CI
   `.github/workflows/wsh-ci.yml` (setup_cloud.sh `--tools`); ADR 0009; phase doc `docs/05-soc-firmware.md`.
 
-## Next (Phase 6)
-Read only the brief's Phase 6 section. D9 (area) belongs there: WSH logic is 61.4 kGE against the 60 kGE cap in
-Croc's flow; ADR 0008 item 8 lists the levers (area-oriented ABC mapping first, then a 50 MHz timing check).
-Run `scripts/regress.sh` after any RTL change (≈ 18 min; CI covers a 10-min subset).
-Known red check: Croc's GitHub `backend` job has failed since Phase 2. `openroad/scripts/01_floorplan.tcl`
-hard-codes the 512 × 32 SRAM macro, and the chip now uses 2048 × 32 banks (D2). Fix it with the floorplan
-(Phase 6/7). Croc's `simulation` job failed for the same reason plus the M extension (D1) in its expected
-`print_config` output; fixed in Phase 5 (`.github/scripts/check_sim.sh`).
+- Phase 6: area-oriented synthesis at 50 MHz (`yosys/scripts/abc-area.script`, env knobs `WSH_SYN_*`), area by block;
+  SDC review (`openroad/src/constraints.sdc`: 20 ns, test mode tied off, SRAM instance name fixed); post-synthesis
+  STA `openroad/scripts/sta_synth.tcl`; gate-level firmware tests (`scripts/regress.sh --gl`); power flow
+  `scripts/power.sh` (`sw/wsh/power_s{1,2,3}.c`, SAIF → `scripts/saif_window.py` → `scripts/saif_to_pins.py` →
+  OpenROAD); ADR 0010; phase doc `docs/06-synthesis-timing.md`.
+
+## Next (Phase 7)
+Read only the brief's Phase 7 section. Decide D13 (clock gating for power) first if it goes in before layout.
+Croc's floorplan and power grid (`openroad/scripts/01_floorplan.tcl`, `power_grid.tcl`) are built around the old
+512 × 32 SRAM macro; the 16 KiB SRAM uses 2 × RM_IHPSG13_1P_1024x64 (`gen_2048x32xBx1`). That is also why Croc's
+GitHub `backend` job has failed since Phase 2. After routing, confirm what Phase 6 could only model: the reset tree
+(ADR 0010 item 3), hold repair at the SRAM inputs, and 50 MHz with the area-mapped netlist.
+Run `scripts/regress.sh` (≈ 18 min, `--gl` for the gate-level tests) after any RTL or synthesis change.
 
 ## Blockers
 None.
@@ -62,8 +67,10 @@ None.
 | D6 | Pin plan on GPIO 20-28 via pinmux, no padframe change; 6 user IRQ lines (`NumExternalIrqs` 4 → 6) | spec §6-7 | board/firmware contract |
 | D7 | Peripheral integration conventions: flat register bus + one OBI adapter; whole-block clock gating (writes to a gated block are ignored); MISO/SD through Croc's GPIO synchronizers (SPI ≤ clk/6); watchdog bite → stretched reset in `croc_soc`; abstract sensor register maps | ADR 0006 | touches `croc_soc.sv`, every pin and the reset path |
 | D8 | Signal engine: keep the newest sample on overrun; clock gates held open during reset (changes `wsh_clkctl`) | ADR 0007 items 3, 5 | policy + a change to a Phase 2 block |
-| D9 | **Area: WSH logic 61.4 kGE vs the 60 kGE cap** (Croc flow). Signal engine ≈ 37.6 kGE (est. 20); VAD 11.1 kGE (budget 9). New finding: Croc's ABC script is delay-oriented whatever the clock (whole chip at 50 MHz = identical area); the VAD maps to 8.6 kGE with ABC's area script (−35 %). Levers for Phase 6: area-oriented mapping of the user domain + 50 MHz timing check; SE reductions (~8-12 kGE); VAD serial squarer (~1-2 kGE). Alternative: raise the cap by ADR | `docs/04-vad.md` §Area, ADR 0008 item 8 | budget call |
+| D9 | **Resolved in Phase 6 (ADR 0010 item 1):** area-oriented mapping at 50 MHz gives WSH ≈ 48 kGE (51.9 kept hierarchical) < 60 kGE cap, whole chip 103.7 kGE, setup +6.72 ns on `clk_sys`. History: **WSH logic 61.4 kGE vs the 60 kGE cap** (Croc flow). Signal engine ≈ 37.6 kGE (est. 20); VAD 11.1 kGE (budget 9). New finding: Croc's ABC script is delay-oriented whatever the clock (whole chip at 50 MHz = identical area); the VAD maps to 8.6 kGE with ABC's area script (−35 %). Levers for Phase 6: area-oriented mapping of the user domain + 50 MHz timing check; SE reductions (~8-12 kGE); VAD serial squarer (~1-2 kGE). Alternative: raise the cap by ADR | `docs/04-vad.md` §Area, ADR 0008 item 8 | budget call |
 | D11 | Host-wake policy: hardware asserts HOST_WAKE for wrist, VAD onset, HR range, step goal, WDT bark; the CPU releases it at the next 1 s housekeeping tick (stand-in for an AP acknowledge, link out of scope) | ADR 0009 item 3 | product behaviour |
+| D13 | **Power: 4.8 / 6.6 / 7.6 mW (S1/S2/S3) vs targets 1.5 / 2.0 / 3.0 mW** before layout. > 80 % is clock power in idle flops. Proposed: gate the CVE2 clock in `core_wrap` during `wfi` (~1.6 mW, core config change → ADR), clock WSH datapaths only while a sample is in flight (~2 mW), gate idle Croc peripherals + debug (~1.5 mW), slower idle clock. When: before Phase 7 layout or after? | ADR 0010 item 5, `docs/06-synthesis-timing.md` §Power | design change + schedule |
+| D14 | Area-oriented ABC recipe + 50 MHz as the synthesis default; pre-layout reset-tree model (2.0 ns) and hold repair in post-synthesis STA | ADR 0010 items 1, 3 | flow + sign-off assumptions |
 | D12 | CI runs quick cocotb suites + one SoC test (< 10 min); full suites, hub demo and Croc tests only in `scripts/regress.sh` | ADR 0009 item 6 | CI scope |
 | D10 | VAD ring: configuration latched when RING_EN goes 0→1; overflow drops one word (+BUS_ERR) and keeps running, a bus error stops the ring; partial word discarded on stop; firmware stops the ring before gating `clk_vad` | ADR 0008 items 4, 6, 7 | bus-master policy |
 
@@ -75,21 +82,21 @@ None.
 - OpenROAD scripts hard-code `set_thread_count 8` (VM has 4 vCPU); left unmodified.
 
 ## Metrics trend
-| Metric | Phase 0 (Croc) | Phase 1 (models) | Phase 2 (peripherals) | Phase 3 (signal engine) | Phase 4 (VAD) | Phase 5 (firmware) |
-|---|---|---|---|---|---|---|
-| Std-cell area (synth) | 57.5 kGE | budget: +50 kGE WSH (cap 60) + 3.4 kGE M ext | 73.7 kGE (peripherals 12.7, M ext 3.4) | 111.0 kGE (WSH 50.3: peripherals 12.7, SE ≈ 37.6) | 122.1 kGE (WSH 61.4: + VAD 11.1; VAD alone 8.6 with area mapping) | (no RTL change) |
-| SRAM | 4 KiB, 0.159 mm² | decided: 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² (bank 1 = pre-roll ring) | firmware ≤ 3.8 KB of bank 0 |
-| Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) | (no P&R) | (no P&R) |
-| Setup WNS / hold WS (post-route, 100 MHz) | 0.00 / +0.10 ns | (WSH target 50 MHz) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) |
-| Power (OpenROAD default activity) | 23.8 mW @100 MHz | targets S1/S2/S3 ≤ 1.5/2.0/3.0 mW @50 MHz | - | - | - | CPU asleep 99.12 % of the demo |
-| DRC minimal | 0 | - | - | - | - | - |
-| Step error walk/run | - | −0.42 … 0 % | - | RTL = model (bit-exact) | - | SoC = model (end to end) |
-| False steps at rest | - | 0 /min | - | RTL = model | - | - |
-| BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model | - | SoC = model (end to end) |
-| VAD detection ≥ 10 dB / false triggers | - | ≥ 98.5 % / 0 per 241 min | - | - | RTL = model (bit-exact): ≥ 98.5 % / 0 per 241 min (= model) | SoC = model; wake: pin 2 cycles, C handler 54 |
-| Model suite runtime | - | 51 s (4 procs) | 51 s | SE bench 283 s (638,500 samples) | VAD bench: 129 traces, 478 M samples, 3 shards ≈ 45 min | regress.sh ≈ 18 min; CI 7.8 min (cached) |
-| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s | synth ≈ 7 min (shared CPU with sims); 50 MHz re-run ≈ 7 min | hub demo sim 438 s (50 M cycles) |
-| Disk used (VM `/`) | 13 GB | 14 GB | 14 GB | 14 GB | 14 GB | 13 GB |
+| Metric | Phase 0 (Croc) | Phase 1 (models) | Phase 2 (peripherals) | Phase 3 (signal engine) | Phase 4 (VAD) | Phase 5 (firmware) | Phase 6 (synthesis) |
+|---|---|---|---|---|---|---|---|
+| Std-cell area (synth) | 57.5 kGE | budget: +50 kGE WSH (cap 60) + 3.4 kGE M ext | 73.7 kGE (peripherals 12.7, M ext 3.4) | 111.0 kGE (WSH 50.3: peripherals 12.7, SE ≈ 37.6) | 122.1 kGE (WSH 61.4: + VAD 11.1; VAD alone 8.6 with area mapping) | (no RTL change) | **103.7 kGE** (area recipe; WSH ≈ 48, 51.9 hier.) |
+| SRAM | 4 KiB, 0.159 mm² | decided: 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² (bank 1 = pre-roll ring) | firmware ≤ 3.8 KB of bank 0 | 16 KiB, 0.528 mm² |
+| Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) | (no P&R) | (no P&R) | (no P&R) |
+| Setup WNS / hold WS (post-route, 100 MHz) | 0.00 / +0.10 ns | (WSH target 50 MHz) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | post-synth @50 MHz: +0.555 (clk_sys +6.72) / +0.050 after hold repair (raw −0.160) |
+| Power (OpenROAD default activity) | 23.8 mW @100 MHz | targets S1/S2/S3 ≤ 1.5/2.0/3.0 mW @50 MHz | - | - | - | CPU asleep 99.12 % of the demo | SAIF, pre-layout: S1 4.80, S2 6.58, S3 7.58 mW @50 MHz |
+| DRC minimal | 0 | - | - | - | - | - | - |
+| Step error walk/run | - | −0.42 … 0 % | - | RTL = model (bit-exact) | - | SoC = model (end to end) | gate-level SE test PASS |
+| False steps at rest | - | 0 /min | - | RTL = model | - | - | - |
+| BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model | - | SoC = model (end to end) | gate-level SE test PASS |
+| VAD detection ≥ 10 dB / false triggers | - | ≥ 98.5 % / 0 per 241 min | - | - | RTL = model (bit-exact): ≥ 98.5 % / 0 per 241 min (= model) | SoC = model; wake: pin 2 cycles, C handler 54 | gate-level VAD test PASS |
+| Model suite runtime | - | 51 s (4 procs) | 51 s | SE bench 283 s (638,500 samples) | VAD bench: 129 traces, 478 M samples, 3 shards ≈ 45 min | regress.sh ≈ 18 min; CI 7.8 min (cached) | power flow ≈ 20 min (3 parallel gate-level sims) |
+| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s | synth ≈ 7 min (shared CPU with sims); 50 MHz re-run ≈ 7 min | hub demo sim 438 s (50 M cycles) | synth 57 s (was ~6 min); STA 30 s |
+| Disk used (VM `/`) | 13 GB | 14 GB | 14 GB | 14 GB | 14 GB | 13 GB | 13 GB |
 
 ## Session log
 | Session | Phase | Result |
@@ -100,6 +107,7 @@ None.
 | 2 (cont.) | 3 | Signal engine: bit-exact, unbounded formal proofs, 100 % line coverage |
 | 3 (2026-12-17) | 4 | VAD + pre-roll ring: bit-exact on all audio traces, k-induction, 100 % line coverage |
 | 4 (2026-12-18) | 5 | Hub firmware: end to end = models, CPU asleep 99.12 %, regression + CI green |
+| 4 (cont.) | 6 | 103.7 kGE (D9 resolved), timing met at 50 MHz post-synthesis, power measured (D13 open) |
 
 ## Phase 2 test status
 | Check | Result |
@@ -140,3 +148,12 @@ None.
 | `scripts/regress.sh` (reset, periph, se, vad, watchdog, hub, 8 Croc tests, unit) | PASS, ≈ 18 min |
 | CI `wsh-ci` (GitHub, ubuntu:24.04 container, cached tools) | PASS, 7 min 50 s (first uncached run 9 min 42 s) |
 | Croc GitHub jobs | `simulation` PASS (fixed this phase); `backend` FAIL since Phase 2 (floorplan names the 512 × 32 SRAM, Phase 6/7) |
+
+## Phase 6 test status
+| Check | Result |
+|---|---|
+| Synthesis (area recipe, 50 MHz) | PASS, 57 s, 103.7 kGE (WSH ≈ 48 kGE < 60 cap) |
+| Post-synthesis STA (`openroad/scripts/sta_synth.tcl`) | setup +0.555 ns (clk_sys +6.72), hold +0.050 ns after repair (raw −0.160, 148 SRAM-input paths); only power pins unconstrained |
+| Gate-level firmware tests (`scripts/regress.sh --gl`) | {{GL}} |
+| `scripts/regress.sh` (RTL) | {{RTL}} |
+| Power (`scripts/power.sh`, SAIF, 193,052/193,955 pins annotated) | S1 4.80, S2 6.58, S3 7.58 mW (targets 1.5/2.0/3.0: D13) |

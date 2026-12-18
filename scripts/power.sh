@@ -8,7 +8,8 @@
 #   2. run sw/wsh/power_s{1,2,3} (real-time rates, 20 ms window, CPU in wfi)
 #   3. rescale each SAIF from the testbench clock (20 MHz) to the chip's 50 MHz:
 #      the chip does the same work per cycle, so toggle rates scale with the clock
-#   4. OpenROAD report_power (typical corner) on the synthesized netlist
+#   4. OpenROAD report_power (typical corner) on the synthesized netlist, with the
+#      activity of every cell pin (scripts/saif_window.py + scripts/saif_to_pins.py)
 # Output: build/power/s{1,2,3}.rpt and build/power/summary.md
 # Usage: scripts/power.sh [--no-build]   (needs yosys/out from scripts' synthesis)
 set -euo pipefail
@@ -38,36 +39,57 @@ for s in 1 2 3; do
   grep -q "SAIF window end" "$OUT/sim_s$s.log" || { echo "S$s: no SAIF window (see $OUT/sim_s$s.log)"; exit 1; }
   # window start (testbench ns) in SAIF units (10 ps); testbench clock 50 ns -> chip clock 20 ns: x 0.4
   start_ns=$(grep -m1 "SAIF window start" "$OUT/sim_s$s.log" | sed -E 's/^@ *([0-9]+)ns.*/\1/')
+  # net SAIF -> chip only, window, 50 MHz, reader-safe names (+ the same renaming of the
+  # netlist the simulation used) -> per-cell-pin SAIF, which is what OpenSTA annotates
   python3 scripts/saif_window.py "$OUT/s$s.raw.saif" "$OUT/s$s.saif" --start $((start_ns * 100)) --scale 0.4 \
-    > "$OUT/saif_s$s.log"
-  rm -f "$OUT/s$s.raw.saif"
-  echo "== scenario S$s: power ($(cat "$OUT/saif_s$s.log"))"
-  (cd openroad && NETLIST=../yosys/out/croc_yosys.v STA_OUT="$OUT/sta_s$s" SAIF="$OUT/s$s.saif" \
-     SAIF_SCOPE=tb_croc_soc/i_croc_soc POWER_OUT="$OUT/s$s.rpt" \
+    --netlist yosys/out/netlist_debug.v "$OUT/netlist_power.v" > "$OUT/saif_s$s.log"
+  python3 scripts/saif_to_pins.py "$OUT/s$s.saif" "$OUT/netlist_power.v" "$OUT/s$s.pins.saif" >> "$OUT/saif_s$s.log"
+  rm -f "$OUT/s$s.raw.saif" "$OUT/s$s.saif"
+  echo "== scenario S$s: power ($(tail -1 "$OUT/saif_s$s.log"))"
+  (cd openroad && NETLIST="$OUT/netlist_power.v" STA_OUT="$OUT/sta_s$s" SAIF="$OUT/s$s.pins.saif" \
+     SAIF_SCOPE=tb_croc_soc POWER_OUT="$OUT/s$s.rpt" \
      openroad -no_init -exit scripts/sta_synth.tcl) >"$OUT/power_s$s.log" 2>&1
 done
 
 python3 - "$OUT" <<'PY'
 import re, sys
+from collections import Counter
 from pathlib import Path
 out = Path(sys.argv[1])
-names = {1: "S1 idle (CPU wfi, SPI/SE/I2S/VAD gated, AON on)",
-         2: "S2 sensing (+ IMU 50 Hz, PPG 100 Hz, signal engine)",
-         3: "S3 listening (+ I2S 16 kHz, VAD, ring writer)"}
-rows = ["| Scenario | Sequential | Combinational | Clock | Macro (SRAM) | Pad | Total |", "|---|---|---|---|---|---|---|"]
+names = {1: "S1 idle", 2: "S2 sensing", 3: "S3 listening"}
+cols = ["WSH blocks", "CPU core", "Croc peripherals", "debug + JTAG", "SRAM", "clock pad", "other pads"]
+
+def bucket(n):
+    n = n.replace("\\", "")
+    if n.startswith("pad_clk_i"):
+        return "clock pad"
+    if n.startswith("pad_jtag"):
+        return "debug + JTAG"
+    if n.startswith("pad_"):
+        return "other pads"
+    if "/i_user/" in n:
+        return "WSH blocks"
+    if "/i_core_wrap" in n:
+        return "CPU core"
+    if "i_dm_top" in n or "i_dmi_jtag" in n:
+        return "debug + JTAG"
+    if "gen_sram_bank" in n:
+        return "SRAM"
+    return "Croc peripherals"
+
+rows = ["| Scenario | " + " | ".join(cols) + " | **Total** |", "|---" * (len(cols) + 2) + "|"]
 for s in (1, 2, 3):
-    t = (out / f"s{s}.rpt").read_text()
-    def get(group):
-        m = re.search(rf"^{group}\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s+([-\d.eE+]+)", t, re.M)
-        return float(m.group(4)) if m else 0.0
-    vals = [get(g) for g in ("Sequential", "Combinational", "Clock", "Macro", "Pad", "Total")]
-    rows.append(f"| {names[s]} | " + " | ".join(f"{v * 1e3:.3f}" for v in vals) + " |")
-ann = []
-for s in (1, 2, 3):
-    a = (out / f"s{s}.rpt.annotation").read_text(errors="ignore")
-    m = re.search(r"Annotated\s.*", a)
-    ann.append(f"S{s}: " + " ".join(a.split()[:40]))
-text = "Power in mW at 50 MHz, typical corner, simulated activity (SAIF):\n\n" + "\n".join(rows) + "\n"
+    c = Counter()
+    for line in open(out / f"s{s}.rpt.inst"):
+        p = line.split()
+        if len(p) == 5 and re.match(r"^[0-9.e+-]+$", p[3]):
+            c[bucket(p[4])] += float(p[3])
+    tot = sum(c.values())
+    rows.append(f"| {names[s]} | " + " | ".join(f"{c[k] * 1e3:.3f}" for k in cols) + f" | **{tot * 1e3:.3f}** |")
+ann = [f"S{s}: " + " ".join((out / f"s{s}.rpt.annotation").read_text().split()) for s in (1, 2, 3)]
+text = ("Power in mW at 50 MHz, typical corner, gate-level switching activity (SAIF) over a 20 ms window,\n"
+        "before layout (no clock tree, no wire capacitance). Pin annotation: " + "; ".join(ann) + "\n\n"
+        + "\n".join(rows) + "\n")
 (out / "summary.md").write_text(text)
 print(text)
 PY

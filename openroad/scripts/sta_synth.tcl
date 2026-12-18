@@ -81,6 +81,9 @@ if {[info exists ::env(SAIF)]} {
     set_power_activity -input -activity 0.0
     read_saif -scope $::env(SAIF_SCOPE) $::env(SAIF)
     report_power -corner tt > $::env(POWER_OUT)
+    set leaves [list]
+    foreach inst [get_cells -hierarchical *] { if {[$inst is_leaf]} { lappend leaves $inst } }
+    report_power -corner tt -instances $leaves -digits 9 > $::env(POWER_OUT).inst
     report_activity_annotation > $::env(POWER_OUT).annotation
     puts "STA power_report $::env(POWER_OUT)"
 }
