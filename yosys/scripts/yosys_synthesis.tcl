@@ -53,6 +53,10 @@ yosys setattr -set keep_hierarchy 1 "t:cdc*phase_*$*"
 yosys setattr -set keep_hierarchy 1 "t:cdc*_src*$*"
 yosys setattr -set keep_hierarchy 1 "t:cdc*_dst*$*"
 yosys setattr -set keep_hierarchy 1 "t:sync$*"
+# WSH-1: WSH_SYN_HIER=1 keeps each WSH block a separate module (area by block)
+if {[info exists ::env(WSH_SYN_HIER)] && $::env(WSH_SYN_HIER)} {
+    yosys setattr -set keep_hierarchy 1 "t:wsh_*$*"
+}
 
 
 # blackbox modules (applies the *blackbox* attribute)
@@ -141,9 +145,15 @@ yosys dfflibmap {*}$tech_cells_args
 
 # then perform bit-level optimization and mapping on all combinational clouds in ABC
 # target period (per optimized block/module) in picoseconds
-set period_ps 10000
+# WSH-1 (ADR 0010): 50 MHz and the area-oriented ABC recipe by default.
+# WSH_SYN_PERIOD_PS overrides the period; WSH_SYN_ABC=delay selects Croc's recipe.
+set period_ps [expr {[info exists ::env(WSH_SYN_PERIOD_PS)] ? $::env(WSH_SYN_PERIOD_PS) : 20000}]
+# abc-area.script: WSH-1 area-oriented recipe (ABC standard liberty flow: choices, area-recovering
+# mapping to the delay target, buffering, sizing; ADR 0010). abc-opt.script: Croc, delay-oriented.
+set abc_recipe [expr {[info exists ::env(WSH_SYN_ABC)] && $::env(WSH_SYN_ABC) eq "delay" ? "scripts/abc-opt.script" : "scripts/abc-area.script"}]
+puts "using: period_ps  = $period_ps, ABC recipe = $abc_recipe"
 # pre-process abc file (written to tmp directory)
-set abc_comb_script   [processAbcScript scripts/abc-opt.script]
+set abc_comb_script   [processAbcScript $abc_recipe]
 # call ABC
 yosys abc {*}$tech_cells_args -D $period_ps -script $abc_comb_script -constr src/abc.constr {*}$dont_use_args -showtmp
 

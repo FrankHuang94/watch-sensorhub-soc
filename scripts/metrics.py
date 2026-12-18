@@ -43,9 +43,10 @@ def nand2_area():
 
 # ----------------------------------------------------------------- synthesis
 def synth():
-    rpt = ROOT / f"yosys/reports/{PROJ}_area.rpt"
+    rdir = Path(os.environ["WSH_SYN_DIR"]).resolve() / "reports" if os.environ.get("WSH_SYN_DIR") else ROOT / "yosys/reports"
+    rpt = rdir / f"{PROJ}_area.rpt"
     if not rpt.exists():
-        return {"error": f"missing {rpt.relative_to(ROOT)}"}
+        return {"error": f"missing {rpt}"}
     text = rpt.read_text()
     # Per-module sections: "=== <module> ===" ... cell lines "<count> <area> <cell>"
     sections = re.split(r"^=== (.+?) ===$", text, flags=re.M)

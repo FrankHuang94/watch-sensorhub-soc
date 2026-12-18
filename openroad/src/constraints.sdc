@@ -33,7 +33,8 @@ set_max_fanout 16 [current_design]
 puts "Clocks..."
 
 # We target 100 MHz
-set TCK_SYS 10.0
+# WSH-1 (ADR 0010): 50 MHz system clock (spec section 8); Croc targets 100 MHz
+set TCK_SYS [expr {[info exists ::env(TCK_SYS_NS)] ? $::env(TCK_SYS_NS) : 20.0}]
 create_clock -name clk_sys -period $TCK_SYS [get_ports clk_i]
 
 set TCK_JTG 25.0
@@ -65,6 +66,11 @@ set_clock_transition  0.2 [all_clocks]
 ####################
 ## Cdcs and Syncs ##
 ####################
+# WSH-1 (ADR 0010): functional-mode timing. testmode_i selects the scan/test
+# bypass of the reset synchronizer and clock gates; there is no DFT in WSH-1
+# (spec section 12), so the pad is tied low on the board.
+set_case_analysis 0 [get_ports testmode_i]
+
 puts "CDC/Sync..."
 
 # Clock Domain Crossings: paths going from an FF with one clock to an FF with another.

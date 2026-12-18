@@ -217,6 +217,27 @@ module tb_croc_soc #(
   end
   `endif
 
+  // WSH-1 Phase 6: switching activity for power analysis (gate-level netlist,
+  // built with --trace-saif). +saif=<file> records every net of the chip while the
+  // firmware holds gpio0 high (sw/wsh/power.h), then ends the simulation.
+  `ifdef TARGET_NETLIST_YOSYS
+  string saif_file;
+  initial if ($value$plusargs("saif=%s", saif_file)) begin
+    wait (gpio_out[0] === 1'b1);
+    @(posedge sys_clk);
+    $display("@%t | [TB] SAIF window start -> %s", $time, saif_file);
+    $dumpfile(saif_file);
+    $dumpvars(0, i_croc_soc);
+    fork
+      forever begin #5ms; $display("@%t | [TB] SAIF window running", $time); end
+    join_none
+    wait (gpio_out[0] === 1'b0);
+    $dumpflush;
+    $display("@%t | [TB] SAIF window end", $time);
+    $finish();
+  end
+  `endif
+
   ////////////////
   //  Waveform  //
   ////////////////

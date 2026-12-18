@@ -1,0 +1,7 @@
+// Copyright 2026 WSH-1 contributors
+// Licensed under the Apache License, Version 2.0, see LICENSE for details.
+// SPDX-License-Identifier: Apache-2.0
+//
+// Power scenario S3 (see power.h).
+#define SCENARIO 3
+#include "power.h"
