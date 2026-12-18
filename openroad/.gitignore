@@ -4,3 +4,5 @@ reports
 logs
 out
 IHP_rcx_patterns.rules
+# stray report OpenROAD writes when global routing aborts on congestion
+::sta::*
