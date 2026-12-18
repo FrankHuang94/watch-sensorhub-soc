@@ -4,7 +4,7 @@
 //
 // Phase 5 regression: the watchdog end to end. Kicks keep it quiet; without
 // kicks it barks (interrupt + HOST_WAKE event), then bites: the whole SoC is
-// reset. The testbench (+wdt_test) wakes the boot ROM after the reset, the
+// reset. The testbench wakes the boot ROM after the reset (JTAG cannot), the
 // program restarts from SRAM, finds the marker it left in SRAM bank 1 (SRAM is
 // not cleared by reset) and checks that the hub came back in its reset state.
 

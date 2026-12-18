@@ -42,10 +42,11 @@ not fixed by the spec.
    - `+nowave`: Croc dumps a VCD by default, 6 GB per 80 ms of simulation.
    - Run-time trace files for the device models (`+imu_file=`, `+imu_n=`, …).
    - The monitor (item 4).
-   - `+wdt_test`: a watchdog bite resets the whole SoC, the debug module
+   - Watchdog resets: a bite resets the whole SoC, the debug module
      included, so JTAG can no longer restart the program or poll for its end.
-     The testbench raises the boot ROM's wake-up interrupt itself and watches
-     CORESTATUS.
+     After a bite the testbench raises the boot ROM's wake-up interrupt itself,
+     reads CORESTATUS and reports in the JTAG host's words, so Croc's own test
+     runner also handles `test_wsh_wdt` (it now passes `+nowave` too).
 6. **CI scope.** GitHub Actions runs in a plain `ubuntu:24.04` container as
    root (like the cloud VM) and installs the toolchain with
    `scripts/setup_cloud.sh --tools`. It runs the register-map and trace

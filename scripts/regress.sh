@@ -6,7 +6,7 @@
 # WSH-1 SoC regression (Phase 5): firmware on the full chip in Verilator.
 #   reset values     sw/test/test_wsh_reset.c   every readable register = docs/regmap.yml
 #   peripherals      test_wsh_periph, test_wsh_se, test_wsh_vad (each block against its model)
-#   watchdog         test_wsh_wdt (+wdt_test)   kick, bark IRQ + wake event, bite -> SoC reset
+#   watchdog         test_wsh_wdt               kick, bark IRQ + wake event, bite -> SoC reset -> restart
 #   end to end       sw/wsh/hub.c + scripts/check_hub.py: steps, wrist raise, BPM, VAD wake
 #                    equal the golden models; CPU sleep >= 90 %; wake latencies
 #   Croc             Croc's own firmware tests (not with --quick)
@@ -74,7 +74,7 @@ soc_test reset    test/test_wsh_reset  "$OK"
 soc_test periph   test/test_wsh_periph "$OK"
 soc_test se       test/test_wsh_se     "$OK"
 soc_test vad      test/test_wsh_vad    "$OK"
-soc_test watchdog test/test_wsh_wdt    "after the watchdog reset: SUCCESS" +wdt_test
+soc_test watchdog test/test_wsh_wdt    "SUCCESS (after a watchdog reset"
 if [[ $QUICK == 0 ]]; then
   for t in helloworld test/test_clint test/test_compute test/test_gpio test/test_interrupts \
            test/test_obi_timer test/test_soc_ctrl test/test_uart; do

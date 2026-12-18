@@ -35,7 +35,7 @@ _Last updated: 2026-12-18, Phase 5 session (PRs #5, #6 merged into `main`)._
 
 - Phase 5: hub demo firmware `sw/wsh/hub.c` (`wfi` loop, IRQ handlers, hardware host-wake policy, UART event log);
   scenario + expectations `model/hub_scenario.py`, checker `scripts/check_hub.py`; testbench monitor
-  `rtl/test/wsh_tb_monitor.sv` (sleep, wake latency), device-model plusargs, `+nowave`, `+wdt_test`; firmware tests
+  `rtl/test/wsh_tb_monitor.sv` (sleep, wake latency), device-model plusargs, `+nowave`, watchdog-reset handling; firmware tests
   `test_wsh_reset` (generated `sw/test/wsh_reset_table.h`) and `test_wsh_wdt`; `scripts/regress.sh`; CI
   `.github/workflows/wsh-ci.yml` (setup_cloud.sh `--tools`); ADR 0009; phase doc `docs/05-soc-firmware.md`.
 

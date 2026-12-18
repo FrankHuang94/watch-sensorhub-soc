@@ -190,12 +190,14 @@ module tb_croc_soc #(
     $finish();
   end
 
-  // WSH-1 Phase 5 (+wdt_test, sw/test/test_wsh_wdt.c): a watchdog bite resets the
-  // whole SoC, the debug module included, so JTAG can no longer wake the core or
-  // poll for the end of the test. The testbench wakes the boot ROM itself (the
-  // CLINT software interrupt the JTAG host would raise) and watches CORESTATUS.
+  // WSH-1 Phase 5 (sw/test/test_wsh_wdt.c): a watchdog bite resets the whole SoC,
+  // the debug module included, so JTAG can no longer wake the core or poll for
+  // the end of the test. After a bite the testbench wakes the boot ROM itself
+  // (the CLINT software interrupt the JTAG host would raise) and reads
+  // CORESTATUS directly; it reports in the JTAG host's words so every test
+  // runner (scripts/regress.sh, Croc's .github/scripts/run_tests.sh) works.
   `ifndef TARGET_NETLIST_YOSYS
-  initial if ($test$plusargs("wdt_test")) begin
+  initial begin
     @(posedge i_croc_soc.wdt_rst_q);
     $display("@%t | [TB] watchdog bite: SoC reset", $time);
     @(negedge i_croc_soc.wdt_rst_q);
@@ -205,9 +207,10 @@ module tb_croc_soc #(
     release i_croc_soc.i_croc.clint_software_irq;
     wait (i_croc_soc.i_croc.i_soc_ctrl.core_status_q[0]);
     if (i_croc_soc.i_croc.i_soc_ctrl.core_status_q[31:1] == 0)
-      $display("@%t | [TB] Simulation finished after the watchdog reset: SUCCESS", $time);
+      $display("@%t | [JTAG] Simulation finished: SUCCESS (after a watchdog reset; CORESTATUS read by the testbench)",
+               $time);
     else
-      $display("@%t | [TB] Simulation finished after the watchdog reset: FAIL (0x%0h)", $time,
+      $display("@%t | [JTAG] Simulation finished: FAIL (return code 0x%0h, after a watchdog reset)", $time,
                i_croc_soc.i_croc.i_soc_ctrl.core_status_q[31:1]);
     repeat (50) @(posedge sys_clk);
     $finish();

@@ -65,7 +65,8 @@ for hex in "${hex_files[@]}"; do
     printf "Running %-20s ... " "$test_name"
 
     # Run simulation with timeout, capture log, don't exit on failure
-    if timeout "$TIMEOUT" "$SIM_BINARY" "+binary=$hex" > "$log_file" 2>&1; then
+    # WSH-1: +nowave (the testbench's VCD dump makes the longer WSH tests exceed the timeout)
+    if timeout "$TIMEOUT" "$SIM_BINARY" "+binary=$hex" +nowave > "$log_file" 2>&1; then
         sim_exit=0
     else
         sim_exit=$?
