@@ -78,6 +78,7 @@ APT_PKGS=(
 PY_PKGS=(
   cocotb==2.1.0 numpy==2.5.5 scipy==1.18.1 pytest==9.2.0 PyYAML==6.0.5
   matplotlib==3.11.2
+  click==8.5.0                      # SymbiYosys (sby) imports it
   klayout==0.30.12                 # klayout.db for the IHP DRC runner; match the binary
 )
 
@@ -259,7 +260,7 @@ ver() {          # label, command...  -> prints first line of output
   if out=$("${@:2}" 2>&1 | grep -v '^\s*$' | head -n 1) && [[ -n "$out" ]]; then
     printf "  %-12s %s\n" "$1" "$out"
   else
-    printf "  %-12s MISSING\n" "$1"; BAD=1
+    printf "  %-12s MISSING (%s)\n" "$1" "$("${@:2}" 2>&1 | grep -v '^\s*$' | tail -n 1 | cut -c1-120)"; BAD=1
   fi
 }
 
