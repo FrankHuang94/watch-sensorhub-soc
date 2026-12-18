@@ -100,11 +100,16 @@ repair_antennas -ratio_margin 30 -iterations 5
 
 utl::report "Detailed route"
 set_thread_count 8
+# WSH-1 (ADR 0011): WSH_DRT_END_ITER caps the passes so the route is checkpointed after a
+# bounded time; scripts/04b_drt_continue.tcl then continues from the saved routing (detailed
+# routing keeps existing wires). A VM restart loses at most one stage, not the whole route.
+set drtIterArgs {}
+if {[info exists ::env(WSH_DRT_END_ITER)]} { set drtIterArgs [list -droute_end_iter $::env(WSH_DRT_END_ITER)] }
 detailed_route -output_drc ${report_dir}/04_${proj_name}_route_drc.rpt \
                -drc_report_iter_step 5 \
                -save_guide_updates \
                -clean_patches \
-               -verbose 1
+               -verbose 1 {*}$drtIterArgs
 
 utl::report "Saving detailed route"
 # the parasitics from before the detailed route are stale, use the routed wires
