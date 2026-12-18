@@ -43,6 +43,10 @@ _Last updated: 2026-12-18, Phase 5 session (PRs #5, #6 merged into `main`)._
 Read only the brief's Phase 6 section. D9 (area) belongs there: WSH logic is 61.4 kGE against the 60 kGE cap in
 Croc's flow; ADR 0008 item 8 lists the levers (area-oriented ABC mapping first, then a 50 MHz timing check).
 Run `scripts/regress.sh` after any RTL change (≈ 18 min; CI covers a 10-min subset).
+Known red check: Croc's GitHub `backend` job has failed since Phase 2. `openroad/scripts/01_floorplan.tcl`
+hard-codes the 512 × 32 SRAM macro, and the chip now uses 2048 × 32 banks (D2). Fix it with the floorplan
+(Phase 6/7). Croc's `simulation` job failed for the same reason plus the M extension (D1) in its expected
+`print_config` output; fixed in Phase 5 (`.github/scripts/check_sim.sh`).
 
 ## Blockers
 None.
