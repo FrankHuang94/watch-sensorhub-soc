@@ -154,6 +154,6 @@ None.
 |---|---|
 | Synthesis (area recipe, 50 MHz) | PASS, 57 s, 103.7 kGE (WSH ≈ 48 kGE < 60 cap) |
 | Post-synthesis STA (`openroad/scripts/sta_synth.tcl`) | setup +0.555 ns (clk_sys +6.72), hold +0.050 ns after repair (raw −0.160, 148 SRAM-input paths); only power pins unconstrained |
-| Gate-level firmware tests (`scripts/regress.sh --gl`) | {{GL}} |
-| `scripts/regress.sh` (RTL) | {{RTL}} |
+| Gate-level firmware tests (`scripts/regress.sh --gl`) | PASS: reset, periph, se, vad on the synthesized netlist |
+| `scripts/regress.sh --gl` (RTL + gate level + hub + Croc + unit) | PASS (≈ 20 min) |
 | Power (`scripts/power.sh`, SAIF, 193,052/193,955 pins annotated) | S1 4.80, S2 6.58, S3 7.58 mW (targets 1.5/2.0/3.0: D13) |
