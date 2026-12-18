@@ -23,7 +23,9 @@ set pdk_pad_lef   ../technology/lef
 define_corners tt ff
 
 puts "Init standard cells"
-read_liberty -corner tt ${pdk_cells_lib}/ez130_8t_tt_1p20v_25c.lib
+# WSH-1: WSH_STDCELL_TT_LIB swaps the standard-cell library of corner "tt" (e.g. the
+# slow corner ez130_8t_ss_1p08v_125c.lib for scripts/sta_postroute.tcl); default unchanged
+read_liberty -corner tt [expr {[info exists ::env(WSH_STDCELL_TT_LIB)] ? $::env(WSH_STDCELL_TT_LIB) : "${pdk_cells_lib}/ez130_8t_tt_1p20v_25c.lib"}]
 read_liberty -corner ff ${pdk_cells_lib}/ez130_8t_ff_1p32v_m40c.lib
 
 puts "Init IO cells"
