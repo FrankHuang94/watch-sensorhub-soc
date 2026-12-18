@@ -39,7 +39,8 @@ INCDIR   ?= lib/inc
 LIB_SOURCES  := $(wildcard $(SRCDIR)/*.[cS])
 TOP_SOURCES  := $(filter-out $(CRT0), $(wildcard *.[cS]))
 TEST_SOURCES := $(wildcard test/*.[cS])
-PROG_SOURCES := $(TOP_SOURCES) $(TEST_SOURCES)
+WSH_SOURCES  := $(wildcard wsh/*.[cS])
+PROG_SOURCES := $(TOP_SOURCES) $(TEST_SOURCES) $(WSH_SOURCES)
 
 PROG_NAMES   := $(basename $(PROG_SOURCES))
 

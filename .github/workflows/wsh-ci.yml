@@ -1,0 +1,50 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# WSH-1 CI (Phase 5): lint, unit tests and one short SoC firmware test, with the
+# toolchain installed by the same script the cloud VM uses (scripts/setup_cloud.sh).
+# Runs in a plain Ubuntu 24.04 container as root, like the cloud VM. Target <= 20 min.
+# The long checks (full trace suites, the 6 s hub demo, Croc tests) are in
+# scripts/regress.sh and run in the development VM.
+
+name: wsh-ci
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  wsh:
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    timeout-minutes: 30
+    env:
+      WSH_SE_QUICK: "1"     # signal-engine bench: quick trace subset
+      WSH_VAD_QUICK: "1"    # VAD bench: 13-trace subset
+    steps:
+      - name: Bootstrap container
+        run: |
+          apt-get update -qq
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            git ca-certificates python3 python3-pip python3-venv
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Toolchain (scripts/setup_cloud.sh --tools)
+        run: bash scripts/setup_cloud.sh --tools
+      - name: Unit tests (regmap, models, lint, cocotb, formal)
+        run: bash scripts/run_unit_tests.sh
+      - name: Short SoC test (firmware test_wsh_vad on the full chip)
+        run: bash scripts/regress.sh --no-unit --only vad
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wsh-ci-logs
+          path: |
+            build/regress/*.log
+            build/cocotb/**/results.xml
+          if-no-files-found: ignore

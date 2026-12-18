@@ -15,7 +15,7 @@
 # Usage:
 #   scripts/setup_cloud.sh            install everything (idempotent), then --check
 #   scripts/setup_cloud.sh --check    print versions + disk, exit 0 only if ready
-#   scripts/setup_cloud.sh --tools    install tools only (no repo/PDK steps)
+#   scripts/setup_cloud.sh --tools    install + check tools only (no repo/PDK steps; used by CI)
 #   scripts/setup_cloud.sh --list-layers [image:tag]   show an image's layers
 #
 # The script is self-contained so it can also be pasted into the cloud
@@ -264,7 +264,7 @@ do_check() {
   ver verible    bash -c 'verible-verilog-lint --version | head -n 1'
   ver python     python3 --version
   ver py-pkgs    python3 -c 'import cocotb, numpy, scipy, klayout.db as k; print("cocotb", cocotb.__version__, "numpy", numpy.__version__, "scipy", scipy.__version__, "klayout.db", k.__version__ if hasattr(k,"__version__") else "ok")'
-  if [[ -n "$REPO" ]]; then
+  if [[ -n "$REPO" && $WITH_REPO -eq 1 ]]; then
     local sub=OK g
     for g in ihp13/sg13cmos5l/libs.tech/klayout/tech/drc/run_drc.py ihp13/sg13g2/ihp-sg13g2/libs.tech/klayout \
              ihp13/sg13g2/ihp-sg13g2/libs.tech/klayout/python/pycell4klayout-api/source/python/cni; do
@@ -276,6 +276,8 @@ do_check() {
     else
       printf "  %-12s %s\n" "pdk-gds" "MISSING (run scripts/download_gds.sh)"; BAD=1
     fi
+  elif [[ $WITH_REPO -eq 0 ]]; then
+    printf "  %-12s %s\n" "pdk" "skipped (--tools)"
   else
     printf "  %-12s %s\n" "repo" "not found: PDK checks skipped"
   fi

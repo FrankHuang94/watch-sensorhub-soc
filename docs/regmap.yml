@@ -132,7 +132,7 @@ blocks:
       - {name: IMU_FIR67, offset: 0x14C, acc: RW, fields: [{name: C6, bits: "11:0", rst: 12}, {name: C7, bits: "27:16", rst: 2}]}
       - {name: IMU_DBG_MAG, offset: 0x150, acc: RO, desc: "Last magnitude estimate (u17)", fields: [{name: MAG, bits: "16:0", rst: 0}]}
       - {name: IMU_DBG_LP, offset: 0x154, acc: RO, desc: "Last filtered sample (s18)", fields: [{name: LP, bits: "17:0", rst: 0}]}
-      - {name: IMU_DBG_THR, offset: 0x158, acc: RO, desc: "Current peak threshold", fields: [{name: THR, bits: "17:0", rst: 0}]}
+      - {name: IMU_DBG_THR, offset: 0x158, acc: RO, desc: "Current peak threshold, max(envelope x THR_FRAC/16, THR_MIN): THR_MIN after reset", fields: [{name: THR, bits: "17:0", rst: 410}]}
       # ---- PPG context
       - {name: PPG_CFG, offset: 0x200, acc: RW, fields: [
           {name: DC_SHIFT, bits: "3:0", rst: 4}, {name: DECIM2, bits: "4", rst: 1, desc: "average sample pairs (100 -> 50 Hz)"},
@@ -158,7 +158,7 @@ blocks:
       - {name: PPG_FIR45, offset: 0x248, acc: RW, fields: [{name: C4, bits: "11:0", rst: 69}, {name: C5, bits: "27:16", rst: 42}]}
       - {name: PPG_FIR67, offset: 0x24C, acc: RW, fields: [{name: C6, bits: "11:0", rst: 14}, {name: C7, bits: "27:16", rst: 3}]}
       - {name: PPG_DBG_LP, offset: 0x254, acc: RO, fields: [{name: LP, bits: "17:0", rst: 0}]}
-      - {name: PPG_DBG_THR, offset: 0x258, acc: RO, fields: [{name: THR, bits: "17:0", rst: 0}]}
+      - {name: PPG_DBG_THR, offset: 0x258, acc: RO, desc: "Current peak threshold: THR_MIN after reset", fields: [{name: THR, bits: "17:0", rst: 16}]}
 
   - name: I2S
     base: 0x20006000
@@ -167,7 +167,7 @@ blocks:
       - {name: CTRL, offset: 0x00, acc: RW, fields: [
           {name: EN, bits: "0", rst: 0}, {name: SLOT, bits: "1", rst: 0, desc: "0 = left (WS low), 1 = right"},
           {name: FRAME64, bits: "2", rst: 1, desc: "1 = 64 SCK per frame (2 x 32-bit slots, e.g. INMP441), 0 = 32"},
-          {name: SCK_DIV, bits: "15:8", rst: 23, desc: "SCK = clk / (2 * (SCK_DIV + 1)); 23 -> 1.042 MHz at 50 MHz, fs = SCK / 64 = 16.28 kHz"}]}
+          {name: SCK_DIV, bits: "15:8", rst: 23, desc: "SCK = clk / (2 * (SCK_DIV + 1)); 23 -> 1.042 MHz at 50 MHz, fs = SCK / 64 = 16.28 kHz. Values below 3 act as 3 (the SD input synchronizer needs a half period of >= 4 cycles)"}]}
       - {name: STATUS, offset: 0x04, acc: RO, fields: [{name: LEVEL, bits: "3:0"}, {name: OVF, bits: "4"}]}
       - {name: RXDATA, offset: 0x08, acc: RO, desc: "Pop one sample (sign-extended s16)", fields: [{name: SAMPLE, bits: "31:0"}]}
       - {name: FIFO_WM, offset: 0x0C, acc: RW, fields: [{name: WM, bits: "3:0", rst: 4}]}

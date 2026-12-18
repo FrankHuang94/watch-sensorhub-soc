@@ -11,7 +11,10 @@
 module wsh_spi_dev_model #(
   parameter int unsigned KIND = 0,
   parameter string       FILE = "",
-  parameter int unsigned N    = 64
+  parameter int unsigned N    = 64,
+  // run-time override: +<NAME>_file=<hex> +<NAME>_n=<samples> (up to MaxN)
+  parameter string       NAME = "",
+  parameter int unsigned MaxN = 16384
 ) (
   input  logic cs_n_i,
   input  logic sck_i,
@@ -19,7 +22,9 @@ module wsh_spi_dev_model #(
   output logic miso_o
 );
   localparam int unsigned Words = (KIND == 0) ? 3 : 1;
-  logic [15:0] mem [N*Words];
+  logic [15:0] mem [MaxN*Words];
+  string       file;
+  int unsigned n;
   logic [7:0]  regs [128];
   int unsigned nbits, idx, addr;
   logic [7:0]  inb, cmd, outb;
@@ -28,7 +33,14 @@ module wsh_spi_dev_model #(
   initial begin
     for (int i = 0; i < 128; i++) regs[i] = 8'h00;
     regs[8'h0F] = (KIND == 0) ? 8'h6C : 8'h25;
-    $readmemh(FILE, mem);
+    file = FILE;
+    n    = N;
+    if (NAME != "") begin
+      void'($value$plusargs({NAME, "_file=%s"}, file));
+      void'($value$plusargs({NAME, "_n=%d"}, n));
+    end
+    if (n > MaxN) $fatal(1, "%s: %0d samples > MaxN %0d", NAME, n, MaxN);
+    $readmemh(file, mem, 0, n * Words - 1);
     idx    = 0;
     miso_o = 1'b0;
   end
@@ -36,12 +48,12 @@ module wsh_spi_dev_model #(
   task automatic latch_sample();
     if (KIND == 0) begin
       for (int k = 0; k < 3; k++) begin
-        regs[8'h28 + 2*k] = mem[(idx % N)*3 + k][7:0];
-        regs[8'h29 + 2*k] = mem[(idx % N)*3 + k][15:8];
+        regs[8'h28 + 2*k] = mem[(idx % n)*3 + k][7:0];
+        regs[8'h29 + 2*k] = mem[(idx % n)*3 + k][15:8];
       end
     end else begin
-      regs[8'h0C] = mem[idx % N][15:8];
-      regs[8'h0D] = mem[idx % N][7:0];
+      regs[8'h0C] = mem[idx % n][15:8];
+      regs[8'h0D] = mem[idx % n][7:0];
     end
     idx++;
   endtask

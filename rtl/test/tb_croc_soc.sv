@@ -71,11 +71,11 @@ module tb_croc_soc #(
   // from the VIP.
   logic [GpioCount-1:0] vip_gpio_in;
   logic imu_miso, ppg_miso, mic_sd;
-  wsh_spi_dev_model #(.KIND(0), .FILE("../rtl/test/data/imu.hex"), .N(64)) i_imu (
+  wsh_spi_dev_model #(.KIND(0), .FILE("../rtl/test/data/imu.hex"), .N(64), .NAME("imu")) i_imu (
     .cs_n_i ( gpio_out[23] ), .sck_i ( gpio_out[20] ), .mosi_i ( gpio_out[21] ), .miso_o ( imu_miso ));
-  wsh_spi_dev_model #(.KIND(1), .FILE("../rtl/test/data/ppg.hex"), .N(64)) i_ppg (
+  wsh_spi_dev_model #(.KIND(1), .FILE("../rtl/test/data/ppg.hex"), .N(64), .NAME("ppg")) i_ppg (
     .cs_n_i ( gpio_out[24] ), .sck_i ( gpio_out[20] ), .mosi_i ( gpio_out[21] ), .miso_o ( ppg_miso ));
-  wsh_i2s_mic_model #(.FILE("../rtl/test/data/audio.hex"), .N(2048)) i_mic (
+  wsh_i2s_mic_model #(.FILE("../rtl/test/data/audio.hex"), .N(2048), .NAME("mic")) i_mic (
     .sck_i ( gpio_out[25] ), .ws_i ( gpio_out[26] ), .sd_o ( mic_sd ));
   always_comb begin
     gpio_in     = vip_gpio_in;
@@ -100,6 +100,22 @@ module tb_croc_soc #(
     .gpio_out_i    ( gpio_out    ),
     .gpio_in_o     ( vip_gpio_in )
   );
+
+  // WSH-1 Phase 5: sleep and wake-latency monitor for sw/wsh/hub.c (RTL only)
+  `ifndef TARGET_NETLIST_YOSYS
+  wsh_tb_monitor i_wsh_mon (
+    .clk_i       ( sys_clk ),
+    .core_busy_i ( i_croc_soc.i_croc.core_busy_o ),
+    .evt_i       ( {i_croc_soc.i_user.wdt_bark, i_croc_soc.i_user.evt_goal, i_croc_soc.i_user.evt_hr,
+                    i_croc_soc.i_user.evt_onset, i_croc_soc.i_user.evt_wrist} ),
+    .irq_i       ( {i_croc_soc.i_user.interrupts_o[0], i_croc_soc.i_user.interrupts_o[2],
+                    i_croc_soc.i_user.interrupts_o[3], i_croc_soc.i_user.interrupts_o[5],
+                    i_croc_soc.i_user.interrupts_o[2]} ),
+    .wake_pad_i  ( gpio_out[28] ),
+    .win_i       ( gpio_out[0]  ),
+    .isr_i       ( gpio_out[1]  )
+  );
+  `endif
 
   ////////////
   //  DUT   //
@@ -174,14 +190,41 @@ module tb_croc_soc #(
     $finish();
   end
 
+  // WSH-1 Phase 5 (+wdt_test, sw/test/test_wsh_wdt.c): a watchdog bite resets the
+  // whole SoC, the debug module included, so JTAG can no longer wake the core or
+  // poll for the end of the test. The testbench wakes the boot ROM itself (the
+  // CLINT software interrupt the JTAG host would raise) and watches CORESTATUS.
+  `ifndef TARGET_NETLIST_YOSYS
+  initial if ($test$plusargs("wdt_test")) begin
+    @(posedge i_croc_soc.wdt_rst_q);
+    $display("@%t | [TB] watchdog bite: SoC reset", $time);
+    @(negedge i_croc_soc.wdt_rst_q);
+    repeat (100) @(posedge sys_clk);
+    force i_croc_soc.i_croc.clint_software_irq = 1'b1;
+    repeat (20) @(posedge sys_clk);
+    release i_croc_soc.i_croc.clint_software_irq;
+    wait (i_croc_soc.i_croc.i_soc_ctrl.core_status_q[0]);
+    if (i_croc_soc.i_croc.i_soc_ctrl.core_status_q[31:1] == 0)
+      $display("@%t | [TB] Simulation finished after the watchdog reset: SUCCESS", $time);
+    else
+      $display("@%t | [TB] Simulation finished after the watchdog reset: FAIL (0x%0h)", $time,
+               i_croc_soc.i_croc.i_soc_ctrl.core_status_q[31:1]);
+    repeat (50) @(posedge sys_clk);
+    $finish();
+  end
+  `endif
+
   ////////////////
   //  Waveform  //
   ////////////////
   // start waveform dump at time 0, independent of stimuli
+  // WSH-1: +nowave skips the dump (long firmware runs would write GBs of VCD)
   initial begin
     `ifdef TRACE_WAVE
-      $dumpfile("croc.vcd");
-      $dumpvars(1, i_croc_soc);
+      if (!$test$plusargs("nowave")) begin
+        $dumpfile("croc.vcd");
+        $dumpvars(1, i_croc_soc);
+      end
     `endif
   end
 
