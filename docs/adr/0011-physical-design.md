@@ -14,17 +14,18 @@ deferred until after layout by the owner.
 
 ## Decisions
 
-1. **Floorplan: stack the two SRAM banks at the top left.** Two 784 µm macros
+1. **Floorplan: SRAM banks in the top-left and bottom-left corners.** Two 784 µm macros
    don't fit side by side in the 1,394 µm core of Croc's 1,916 µm die.
-   - Bank 0 stays where Croc puts it (top left, pins facing down). Bank 1 is mirrored (`MX`) just below it, pins facing up. The two pin rows face one shared 47 µm (14-row) channel.
-   - The logic gets the full-height 589 µm column to the right and the area below the banks.
-   - The die size is unchanged. *Alternative:* a 2.2 mm die with the banks side by side: +21 % silicon, rejected.
+   - Bank 0 stays where Croc puts it (top left, pins facing down). Bank 1 is mirrored (`MX`) in the bottom-left corner, pins facing up. Both sit 6 rows from the core edge (the tap-cell rule).
+   - The pins face each other across a 678 µm logic band that also opens onto the 589 µm logic column on the right, so no SRAM net has to cross a macro (over a macro only TopMetal1 is free).
+   - *Rejected:* stacking the banks with a 47 µm shared pin channel (first two backend runs, see `docs/07-physical-design.md`): at Croc's 0.70 density the cells packed at 68-84 % beside the SRAMs and detailed routing stalled at 9,418 violations; at 0.55 the placer put read-data logic below the lower bank and global routing overflowed 4,736 times over the macros.
+   - *Rejected:* a 2.2 mm die with the banks side by side: +32 % silicon.
 2. **Power grid for the new macro.** The 1024×64 macro has the same
    power-pin pattern as the 512×32: logic power in the bottom 38.8 µm, array
    power above. So Croc's TopMetal1 stripe offsets (27 and 125 µm from the
    macro origin) still land in the right windows.
    - Each bank gets its own pair of stripe sets. The mirrored bank uses mirrored offsets.
-   - Croc's general TopMetal1 straps stop below the lower bank. The count is computed, no longer hard-coded at 13.
+   - Croc's general TopMetal1 straps keep Croc's pad-aligned grid but now cover the band between the banks (7 straps); offset and count are computed from the bank positions, no longer hard-coded.
    - The macro type comes from `openroad/src/instances.tcl` (`SramMaster`).
 3. **Gate-level simulation of the routed chip needs simulation-only cell models.**
    - Placement merges flip-flops into multi-bit cells (`DFFRQ4X1`: 927 instances; `DFFRQ2X1`; …). Their PDK models are sequential primitive tables, which Verilator does not simulate correctly. Croc's patch only covers `DFFQX1` and `DFFRQX1`, the flops synthesis emits.
@@ -38,3 +39,15 @@ deferred until after layout by the owner.
    manifest; kept out of git as PDK files):
    - **the transistor netlist (CDL) of every standard cell**, for LVS. With the IHP SRAM and I/O CDLs and `scripts/verilog2spice.py` (routed Verilog → SPICE), IHP's KLayout LVS deck for SG13CMOS5L can compare the whole chip;
    - **the slow-corner library** (1.08 V, 125 °C) for a post-route setup check at the worst case. Croc's flow times only the typical and fast corners. SRAM and I/O have typical/fast libraries only, so they stay typical in that check.
+5. **Placement density 0.55 (Croc: 0.70).** `WSH_PLACE_DENSITY` in
+   `02_placement.tcl`. With 2.3× Croc's logic, 0.70 packed cells so tightly
+   next to the SRAMs that detailed routing could not converge; 0.55 spreads them
+   over the whole free core (core utilization {{UTIL}} with the SRAMs).
+6. **Staged detailed routing.** Detailed routing takes hours on 4 vCPUs and
+   saves nothing until it ends; a container restart lost a 5.7 h route.
+   `WSH_DRT_END_ITER` caps the passes of the first stage, which is then saved;
+   `scripts/04b_drt_continue.tcl` reloads the routed checkpoint and continues,
+   because OpenROAD's detailed router keeps existing wires when run again
+   (checked on the Phase 0 layout: 52 violations after one pass from a clean
+   route, versus about 75,000 from scratch).
+
