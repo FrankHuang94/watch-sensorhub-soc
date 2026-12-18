@@ -60,8 +60,8 @@ and raises `BUS_ERR`.
 
 | Criterion | Result | Evidence |
 |---|---|---|
-| Bit-exact with `model/vad.py` | **PASS** | {{FULL_LINE}} |
-| VAD accuracy targets met in simulation | **PASS** | {{ACC_LINE}} |
+| Bit-exact with `model/vad.py` | **PASS** | all 129 Phase 1 audio traces (80 speech scenes, 49 noise-only), 477.7 M samples, 1,865,850 frames, 142.5 M ring writes: 0 differing frame values, write checksums and ring contents equal (`build/logs/vad_shard{0,1,2}.log`, 3 × ~45 min) |
+| VAD accuracy targets met in simulation | **PASS** | from the RTL's onsets: onset detection at ≥ 10 dB min **98.5 %** (white/hum 10 dB; 4,000 bursts), false triggers **0** in 241 min of noise (49 traces); identical to the Phase 1 model, onset counts equal on all 129 traces (4,249 onsets). `python3 tb/cocotb/vad/test_vad.py --aggregate` |
 | ≥ 90 % line coverage | **PASS** | `wsh_vad.sv` 100 % (93/93 lines; Verilator `--coverage-line`, 13-trace suite + directed tests, `scripts/coverage_report.py`) |
 | Formal for the ring pointers | **PASS** | `formal/vad.sby`: pointer < size, addresses word-aligned and inside the ring, request held until granted, ≤ 1 outstanding; k-induction, any register sequence |
 | SoC firmware regression | **PASS** | `test_wsh_vad` (7 frames, 1,792 ring bytes, onset frame and pointer, `mip[25]`, wake event = model), `test_wsh_periph`, `test_wsh_se`, 7/7 Croc tests |

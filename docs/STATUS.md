@@ -1,11 +1,10 @@
 # WSH-1 status
 
-_Last updated: 2026-12-17, overnight run (Phases 1-3 stacked; owner merges in the morning)._
+_Last updated: 2026-12-17, Phase 4 session (PRs #2-#4 merged into `main`)._
 
 ## Current phase
-**Phase 3: Signal engine: complete** (branch `phase3-signal-engine`, PR stacked on the Phase 2 PR #3).
-Overnight run ends here. Merge order: #2 (Phase 1) → #3 (Phase 2) → Phase 3 PR. Next: **Phase 4: Audio
-front end (VAD)**, branch from `main` once all three are merged.
+**Phase 4: Audio front end (VAD): complete** (branch `phase4-vad`, PR to `main`). Next: **Phase 5**, branch
+from `main` once the Phase 4 PR is merged.
 
 ## Done
 - Phase 0: native toolchain (IIC-OSIC-TOOLS 2026.09 tool layers), Croc baseline to DRC-clean GDS.
@@ -28,10 +27,15 @@ front end (VAD)**, branch from `main` once all three are merged.
   `sw/test/test_wsh_se.c`; fixes to `wsh_i2s_rx` (W1C vs overflow race) and `wsh_clkctl` (gates open during reset);
   ADR 0007; phase doc `docs/03-signal-engine.md`.
 
-## Next (Phase 4)
-`wsh_vad` RTL bit-exact with `model/vad.py` (add the μ-law encoder and ring writer to the model first, ADR 0004);
-pre-roll ring writer on the user-domain OBI manager port; formal for ring pointers; ≥ 90 % coverage. Watch the area:
-the WSH logic is at 50.3 kGE of the 60 kGE cap (D9).
+- Phase 4: `model/vad.py` + G.711 μ-law encoder, `PrerollRing`, `run_system`; `rtl/wsh/wsh_vad.sv` (VAD + pre-roll
+  ring writer, the user domain's OBI manager); bit-exact bench `tb/cocotb/vad` (all 129 audio traces, sharded:
+  `WSH_VAD_SHARD=k/3`, then `python3 tb/cocotb/vad/test_vad.py --aggregate`); formal `formal/vad.sby`; SoC
+  integration (IRQ 9 / mcause 25, HOST_WAKE onset event) + firmware test `sw/test/test_wsh_vad.c`, HAL
+  `wsh_vad_*` + C μ-law codec; ADR 0008; phase doc `docs/04-vad.md`.
+
+## Next (Phase 5)
+Read only the brief's Phase 5 section. Carry D9 (area) forward: WSH logic is 61.4 kGE against the 60 kGE cap in
+Croc's flow; ADR 0008 item 8 lists the levers (area-oriented ABC mapping first).
 
 ## Blockers
 None.
@@ -47,7 +51,8 @@ None.
 | D6 | Pin plan on GPIO 20-28 via pinmux, no padframe change; 6 user IRQ lines (`NumExternalIrqs` 4 → 6) | spec §6-7 | board/firmware contract |
 | D7 | Peripheral integration conventions: flat register bus + one OBI adapter; whole-block clock gating (writes to a gated block are ignored); MISO/SD through Croc's GPIO synchronizers (SPI ≤ clk/6); watchdog bite → stretched reset in `croc_soc`; abstract sensor register maps | ADR 0006 | touches `croc_soc.sv`, every pin and the reset path |
 | D8 | Signal engine: keep the newest sample on overrun; clock gates held open during reset (changes `wsh_clkctl`) | ADR 0007 items 3, 5 | policy + a change to a Phase 2 block |
-| D9 | **Area: signal engine ≈ 37.6 kGE vs 20 kGE Phase 1 estimate**; WSH total 50.3 of the 60 kGE cap, VAD (9 kGE) would hit the cap. Proposed Phase 6 reduction (~8-12 kGE): constant shift amounts for rarely-tuned parameters, no recomputed debug thresholds, narrower coefficients. Alternative: raise the cap by ADR | `docs/03-signal-engine.md` §Area | budget call |
+| D9 | **Area: WSH logic 61.4 kGE vs the 60 kGE cap** (Croc flow). Signal engine ≈ 37.6 kGE (est. 20); VAD 11.1 kGE (budget 9). New finding: Croc's ABC script is delay-oriented whatever the clock (whole chip at 50 MHz = identical area); the VAD maps to 8.6 kGE with ABC's area script (−35 %). Levers for Phase 6: area-oriented mapping of the user domain + 50 MHz timing check; SE reductions (~8-12 kGE); VAD serial squarer (~1-2 kGE). Alternative: raise the cap by ADR | `docs/04-vad.md` §Area, ADR 0008 item 8 | budget call |
+| D10 | VAD ring: configuration latched when RING_EN goes 0→1; overflow drops one word (+BUS_ERR) and keeps running, a bus error stops the ring; partial word discarded on stop; firmware stops the ring before gating `clk_vad` | ADR 0008 items 4, 6, 7 | bus-master policy |
 
 ## Facts that differ from the brief (follow the code)
 - Croc targets **2.0 × 2.0 mm, 100 MHz**, EZ130 8T cells on SG13CMOS5L, container **2026.09** (brief: 2.24 mm,
@@ -57,21 +62,21 @@ None.
 - OpenROAD scripts hard-code `set_thread_count 8` (VM has 4 vCPU); left unmodified.
 
 ## Metrics trend
-| Metric | Phase 0 (Croc) | Phase 1 (models) | Phase 2 (peripherals) | Phase 3 (signal engine) |
-|---|---|---|---|---|
-| Std-cell area (synth) | 57.5 kGE | budget: +50 kGE WSH (cap 60) + 3.4 kGE M ext | 73.7 kGE (peripherals 12.7, M ext 3.4) | 111.0 kGE (WSH 50.3: peripherals 12.7, SE ≈ 37.6) |
-| SRAM | 4 KiB, 0.159 mm² | decided: 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² |
-| Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) |
+| Metric | Phase 0 (Croc) | Phase 1 (models) | Phase 2 (peripherals) | Phase 3 (signal engine) | Phase 4 (VAD) |
+|---|---|---|---|---|---|
+| Std-cell area (synth) | 57.5 kGE | budget: +50 kGE WSH (cap 60) + 3.4 kGE M ext | 73.7 kGE (peripherals 12.7, M ext 3.4) | 111.0 kGE (WSH 50.3: peripherals 12.7, SE ≈ 37.6) | 122.1 kGE (WSH 61.4: + VAD 11.1; VAD alone 8.6 with area mapping) |
+| SRAM | 4 KiB, 0.159 mm² | decided: 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² (bank 1 = pre-roll ring) |
+| Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) | (no P&R) |
 | Setup WNS / hold WS (post-route, 100 MHz) | 0.00 / +0.10 ns | (WSH target 50 MHz) | (Phase 6/7) | (Phase 6/7) |
 | Power (OpenROAD default activity) | 23.8 mW @100 MHz | targets S1/S2/S3 ≤ 1.5/2.0/3.0 mW @50 MHz | - | - |
-| DRC minimal | 0 | - | - | - |
-| Step error walk/run | - | −0.42 … 0 % | - | RTL = model (bit-exact) |
-| False steps at rest | - | 0 /min | - | RTL = model |
-| BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model |
-| VAD detection ≥ 10 dB / false triggers | - | ≥ 98.5 % / 0 per 241 min | - | - |
-| Model suite runtime | - | 51 s (4 procs) | 51 s | SE bench 283 s (638,500 samples) |
-| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s |
-| Disk used (VM `/`) | 13 GB | 14 GB | 14 GB | 14 GB |
+| DRC minimal | 0 | - | - | - | - |
+| Step error walk/run | - | −0.42 … 0 % | - | RTL = model (bit-exact) | - |
+| False steps at rest | - | 0 /min | - | RTL = model | - |
+| BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model | - |
+| VAD detection ≥ 10 dB / false triggers | - | ≥ 98.5 % / 0 per 241 min | - | - | RTL = model (bit-exact): ≥ 98.5 % / 0 per 241 min (= model) |
+| Model suite runtime | - | 51 s (4 procs) | 51 s | SE bench 283 s (638,500 samples) | VAD bench: 129 traces, 478 M samples, 3 shards ≈ 45 min |
+| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s | synth ≈ 7 min (shared CPU with sims); 50 MHz re-run ≈ 7 min |
+| Disk used (VM `/`) | 13 GB | 14 GB | 14 GB | 14 GB | 14 GB |
 
 ## Session log
 | Session | Phase | Result |
@@ -80,6 +85,7 @@ None.
 | 2 (2026-12-17, overnight) | 1 | Spec, regmap, golden models: all acceptance PASS (PR #2) |
 | 2 (cont.) | 2 | Peripherals RTL + SoC integration: all acceptance PASS (PR #3) |
 | 2 (cont.) | 3 | Signal engine: bit-exact, unbounded formal proofs, 100 % line coverage |
+| 3 (2026-12-17) | 4 | VAD + pre-roll ring: bit-exact on all audio traces, k-induction, 100 % line coverage |
 
 ## Phase 2 test status
 | Check | Result |
@@ -98,3 +104,15 @@ None.
 | SoC `test_wsh_se`, `test_wsh_periph`, Croc tests | PASS (`test_idma` N/A) |
 | Lint (`scripts/lint_wsh.sh`) | PASS (all blocks + SoC integration) |
 | Synthesis | PASS, 359 s, 111.0 kGE |
+
+## Phase 4 test status
+| Check | Result |
+|---|---|
+| Bit-exact, full Phase 1 audio suite (`tb/cocotb/vad`, 6 tests, 3 shards) | PASS: 129 traces, 477.7 M samples, 1.87 M frames, 142.5 M ring writes, 0 differences |
+| VAD accuracy from the RTL's onsets | ≥ 98.5 % / 0 per 241 min (= model) |
+| Formal (`scripts/run_formal.sh`) | 6/6 PASS, unbounded (incl. `vad`) |
+| Line coverage `wsh_vad` | 100 % (93/93) |
+| Model tests (incl. firmware μ-law codec vs model, all inputs) | 37 PASS |
+| SoC `test_wsh_vad`, `test_wsh_periph`, `test_wsh_se`, Croc tests | PASS (`test_idma` N/A) |
+| Lint (`scripts/lint_wsh.sh`) | PASS (all blocks + SoC integration) |
+| Synthesis | PASS, 122.1 kGE |
