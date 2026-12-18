@@ -42,7 +42,7 @@ deferred until after layout by the owner.
 5. **Placement density 0.55 (Croc: 0.70).** `WSH_PLACE_DENSITY` in
    `02_placement.tcl`. With 2.3× Croc's logic, 0.70 packed cells so tightly
    next to the SRAMs that detailed routing could not converge; 0.55 spreads them
-   over the whole free core (core utilization {{UTIL}} with the SRAMs).
+   over the whole free core (core utilization 57.5 % with the SRAMs).
 6. **Staged detailed routing.** Detailed routing takes hours on 4 vCPUs and
    saves nothing until it ends; a container restart lost a 5.7 h route.
    `WSH_DRT_END_ITER` caps the passes of the first stage, which is then saved;
@@ -50,4 +50,16 @@ deferred until after layout by the owner.
    because OpenROAD's detailed router keeps existing wires when run again
    (checked on the Phase 0 layout: 52 violations after one pass from a clean
    route, versus about 75,000 from scratch).
+   Measured cost: each restart replays the router's early passes, which
+   re-disturb clean wiring (50 → 128 → 58 in one stage), so stages converge
+   much more slowly than one continuous run.
+7. **Hotspot ECO script (tried, did not close routing).**
+   `openroad/scripts/04x_eco_hotspot.tcl` loads the routed checkpoint, takes the
+   cells inside `WSH_ECO_BOX`, pads them by `WSH_ECO_PAD` sites and re-legalises
+   (or, with pad 0, moves nothing), deletes the wiring of their nets, runs a
+   fresh global route and detailed-routes. With pad 2 it moved 100 cells (max
+   18 µm) and unrouted 328 nets, but the router stopped with DRT-0206
+   (checkConnectivity) after 4 passes; with pad 0 it re-routed 478 nets to 393
+   violations. Kept in the repository because the mechanics work and a smaller
+   box may suit a future, isolated hotspot. Open blocker: STATUS.md B1.
 

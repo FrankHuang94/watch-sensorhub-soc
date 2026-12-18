@@ -1,5 +1,9 @@
 # 07 — Physical design: from gates to a layout on IHP 130 nm
 
+> **Draft, phase blocked.** Detailed routing stalls at about 50 violations in one
+> pin-dense patch of the signal engine (docs/STATUS.md, blocker B1). Sections marked
+> `{{...}}` are filled once routing closes.
+
 **Phase 7 of WSH-1.** Phase 6 gave us a netlist: a list of about 50,000
 standard cells (small pre-drawn logic gates and flip-flops) and the wires
 between them. This phase turns that list into **layout**: the exact geometry of

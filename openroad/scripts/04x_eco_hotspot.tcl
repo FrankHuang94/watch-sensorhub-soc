@@ -9,10 +9,10 @@
 # already clean. This script instead:
 #   1. loads the routed checkpoint,
 #   2. pads the standard cells whose centre lies inside WSH_ECO_BOX
-#      ("x1 y1 x2 y2" in um) by WSH_ECO_PAD sites on each side and
+#      ("x1 y1 x2 y2 ..." in um, one or more boxes) by WSH_ECO_PAD sites on each side and
 #      re-legalises the placement (cells move a few sites, nothing else),
 #   3. deletes the routing of every signal net attached to a cell that moved,
-#   4. global-routes incrementally (new guides only for those nets) and runs
+#   4. global-routes again (fresh guides) and runs
 #      detailed routing, which keeps all untouched wires and routes the rest,
 #   5. saves the result as the 04_<proj>.routed checkpoint.
 # Env: WSH_ECO_BOX (required), WSH_ECO_PAD (default 2), WSH_DRT_END_ITER
@@ -32,13 +32,14 @@ setDefaultParasitics
 set stage [expr {[info exists ::env(WSH_DRT_STAGE)] ? $::env(WSH_DRT_STAGE) : "x"}]
 set iters [expr {[info exists ::env(WSH_DRT_END_ITER)] ? $::env(WSH_DRT_END_ITER) : 10}]
 set pad   [expr {[info exists ::env(WSH_ECO_PAD)] ? $::env(WSH_ECO_PAD) : 2}]
-lassign $::env(WSH_ECO_BOX) bx1 by1 bx2 by2
+set boxes $::env(WSH_ECO_BOX)
+if {[llength $boxes] % 4 != 0} {utl::error ORD 9001 "WSH_ECO_BOX needs groups of x1 y1 x2 y2"}
 
 set block [ord::get_db_block]
 set dbu   [$block getDbUnitsPerMicron]
 
 utl::report "###############################################################################"
-utl::report "# Stage 04${stage}: hotspot ECO in ($bx1,$by1)-($bx2,$by2), pad $pad sites"
+utl::report "# Stage 04${stage}: hotspot ECO in boxes {$boxes}, pad $pad sites"
 utl::report "###############################################################################"
 
 # 1. cells in the box and their current origins
@@ -49,29 +50,36 @@ foreach inst [$block getInsts] {
     set bb [$inst getBBox]
     set cx [expr {([$bb xMin] + [$bb xMax]) / 2.0 / $dbu}]
     set cy [expr {([$bb yMin] + [$bb yMax]) / 2.0 / $dbu}]
-    if {$cx >= $bx1 && $cx <= $bx2 && $cy >= $by1 && $cy <= $by2} {lappend eco_insts $inst}
+    foreach {bx1 by1 bx2 by2} $boxes {
+        if {$cx >= $bx1 && $cx <= $bx2 && $cy >= $by1 && $cy <= $by2} {lappend eco_insts $inst; break}
+    }
 }
 foreach inst [$block getInsts] {dict set before [$inst getName] [$inst getOrigin]}
 utl::report "ECO cells in box: [llength $eco_insts]"
 
-# 2. pad and re-legalise
-global_route -start_incremental
-set eco_sta {}
-foreach inst $eco_insts {lappend eco_sta [sta::find_instance [$inst getName]]}
-set_placement_padding -instances $eco_sta -left $pad -right $pad
-detailed_placement
-check_placement
-
-# 3. delete the routing of nets on moved cells
-set moved 0
+# 2. pad and re-legalise (WSH_ECO_PAD=0: no moves, rip-up and re-route only)
 set dirty [dict create]
-foreach inst [$block getInsts] {
-    if {[dict get $before [$inst getName]] eq [$inst getOrigin]} continue
-    incr moved
+if {$pad > 0} {
+    set eco_sta {}
+    foreach inst $eco_insts {lappend eco_sta [sta::find_instance [$inst getName]]}
+    set_placement_padding -instances $eco_sta -left $pad -right $pad
+    detailed_placement
+    check_placement
+    set touched {}
+    foreach inst [$block getInsts] {
+        if {[dict get $before [$inst getName]] ne [$inst getOrigin]} {lappend touched $inst}
+    }
+} else {
+    # pad 0: nothing moves; rip up and re-route the nets of the cells in the box
+    set touched $eco_insts
+}
+foreach inst $touched {
     foreach it [$inst getITerms] {
         set net [$it getNet]
         if {$net eq "NULL"} continue
         if {[$net getSigType] in {POWER GROUND}} continue
+        # with no moves, clock nets keep their CTS wiring
+        if {$pad == 0 && ([$net getSigType] eq "CLOCK" || [string match "clknet*" [$net getName]])} continue
         dict set dirty [$net getName] $net
     }
 }
@@ -80,7 +88,7 @@ dict for {name net} $dirty {
     set w [$net getWire]
     if {$w ne "NULL"} {odb::dbWire_destroy $w; incr dropped}
 }
-utl::report "ECO moved cells: $moved, nets unrouted: $dropped"
+utl::report "ECO touched cells: [llength $touched], nets unrouted: $dropped"
 
 if {[info exists ::env(WSH_ECO_DRYRUN)]} {
     utl::report "# Stage 04${stage}: dry run, nothing saved"
@@ -88,7 +96,13 @@ if {[info exists ::env(WSH_ECO_DRYRUN)]} {
 }
 
 # 4. new guides for the unrouted nets, then detailed routing
-global_route -end_incremental
+# A fresh global route: incremental GRT after loading a database (no GRT state
+# in this session) left stale guides (DRT-0218). Nets that keep their wires
+# are not re-routed by DRT; the new guides only steer the unrouted ones.
+set_global_routing_layer_adjustment TopMetal1 0.20
+set_routing_layers -signal Metal2-TopMetal1
+set_thread_count 4
+global_route -allow_congestion
 set_thread_count 4
 detailed_route -output_drc ${report_dir}/04${stage}_${proj_name}_route_drc.rpt \
                -drc_report_iter_step 5 -clean_patches -droute_end_iter $iters -verbose 1
