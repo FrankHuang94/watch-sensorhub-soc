@@ -6,6 +6,9 @@
 #pragma once
 #include <stdint.h>
 
+// Generated: exempt from clang-format.
+// clang-format off
+
 #define WSH_VAD_N_SAMPLES 1796
 #define WSH_VAD_N_FRAMES 7
 #define WSH_VAD_N_BASES 4
@@ -173,3 +176,5 @@ static const uint16_t wsh_vad_exp[WSH_VAD_N_BASES][WSH_VAD_N_FRAMES][3] = {
 };
 
 #define WSH_VAD_ONSET_FRAME 6
+
+// clang-format on

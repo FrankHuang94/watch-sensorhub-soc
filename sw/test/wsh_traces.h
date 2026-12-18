@@ -6,6 +6,9 @@
 #pragma once
 #include <stdint.h>
 
+// Generated: exempt from clang-format.
+// clang-format off
+
 #define WSH_TRACE_N_IMU 64
 #define WSH_TRACE_N_PPG 64
 #define WSH_TRACE_N_AUDIO 64  // first samples of rtl/test/data/audio.hex
@@ -488,3 +491,5 @@ static const int32_t wsh_exp_ppg[WSH_EXP_N_PPG][2] = {
     {81, 7},
     {82, 7},
 };
+
+// clang-format on
