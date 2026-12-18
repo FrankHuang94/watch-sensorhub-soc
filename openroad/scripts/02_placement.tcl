@@ -28,6 +28,7 @@ source scripts/startup.tcl
 
 # Load checkpoint from previous stage
 load_checkpoint 01_${proj_name}.floorplan
+wsh_apply_padding
 
 # Set layers used for estimate_parasitics
 setDefaultParasitics

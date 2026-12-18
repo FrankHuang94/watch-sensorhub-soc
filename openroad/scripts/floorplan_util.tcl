@@ -41,3 +41,28 @@ proc add_macro_blockage {negative_padding name1 name2} {
   set blockage [odb::dbBlockage_create [ord::get_db_block] $minx $miny $maxx $maxy]
   return $blockage
 }
+
+# WSH-1 (Phase 7, STATUS.md blocker B1): pin-access padding.
+# Multi-input cells (four or more inputs) packed side by side leave too few
+# Metal2 tracks to reach their pins; the signal engine's configuration muxes
+# formed a hotspot the detailed router could not clear. Reserve
+# WSH_PAD_SITES empty sites (default 1) on each side of those cells, for every
+# placement and legalisation step (stages 02-04 call this after loading).
+# WSH_PAD_SITES=0 restores Croc's behaviour.
+proc wsh_apply_padding {} {
+    set sites [expr {[info exists ::env(WSH_PAD_SITES)] ? $::env(WSH_PAD_SITES) : 1}]
+    if {$sites <= 0} {return}
+    set patterns {AOI221* OAI221* AOI22* OAI22* AOI211* OAI211* AOI2BB2* OAI2BB2*
+                  AOI2B2* OAI2B2* AOI31* OAI31* AO22* AO211* OA211* AND4* NAND4*
+                  NOR4* OR4* MUX4* MUX2* MUXI2*}
+    set masters {}
+    foreach lib [[ord::get_db] getLibs] {
+        foreach m [$lib getMasters] {
+            foreach p $patterns {
+                if {[string match $p [$m getName]]} {lappend masters [$m getName]; break}
+            }
+        }
+    }
+    set_placement_padding -masters $masters -left $sites -right $sites
+    utl::report "Pin-access padding: $sites site(s) each side on [llength $masters] multi-input masters"
+}
