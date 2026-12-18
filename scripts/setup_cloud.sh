@@ -103,8 +103,18 @@ as_root() { if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi; }
 write_fetcher() {
   FETCHER="$LOGDIR/oci_fetch.py"
   cat > "$FETCHER" <<'PYEOF'
-import hashlib, json, os, sys, tarfile, urllib.request
+import hashlib, json, os, sys, tarfile, time, urllib.error, urllib.request
 REG = "https://registry-1.docker.io"
+def retry(fn, *a, tries=5):
+    """Docker Hub answers the odd request with 400/429/5xx or drops it; back off and retry."""
+    for k in range(tries):
+        try:
+            return fn(*a)
+        except (urllib.error.URLError, ConnectionError, TimeoutError, tarfile.ReadError, EOFError) as e:
+            if k == tries - 1:
+                raise
+            print(f"retry {k + 1}/{tries - 1} after {type(e).__name__}: {e}", flush=True)
+            time.sleep(5 * 2 ** k)
 ACCEPT = ("application/vnd.oci.image.index.v1+json,"
           "application/vnd.docker.distribution.manifest.list.v2+json,"
           "application/vnd.docker.distribution.manifest.v2+json,"
@@ -153,9 +163,9 @@ def get(repo, digest, dest, inc):
         sys.exit(f"digest mismatch {digest} != {got}")
     print(f"{digest[:19]}: {hr.n/1e6:.0f} MB, {n} entries")
 if sys.argv[1] == "ls":
-    ls(sys.argv[2])
+    retry(ls, sys.argv[2])
 else:
-    get(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:])
+    retry(get, sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:])
 PYEOF
 }
 

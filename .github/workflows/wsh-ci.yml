@@ -10,11 +10,12 @@
 
 name: wsh-ci
 
+# push only: a pull request shows the result of its head commit's push run (a
+# second, pull_request-triggered run would only double the Docker Hub downloads)
 on:
   push:
     branches:
       - '**'
-  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -33,6 +34,13 @@ jobs:
             git ca-certificates python3 python3-pip python3-venv
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Cache the tool layers (key = the pinned digests in the setup script)
+        uses: actions/cache@v4
+        with:
+          path: |
+            /foss/tools
+            /opt/or-tools
+          key: wsh-tools-${{ hashFiles('scripts/setup_cloud.sh') }}
       - name: Toolchain (scripts/setup_cloud.sh --tools)
         run: bash scripts/setup_cloud.sh --tools
       - name: Unit tests (regmap, models, lint, cocotb, formal)
