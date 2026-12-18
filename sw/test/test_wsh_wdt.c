@@ -16,8 +16,8 @@
 
 #define MARKER     (*(volatile uint32_t *)0x10003FFCu) // last word of SRAM bank 1
 #define MARK_BITE  0xB17E0001u
-#define BARK_TICKS 100u
-#define BITE_TICKS 200u
+#define BARK_TICKS 100u // base tick = 1000 cycles: the bark-to-bite gap (300k cycles)
+#define BITE_TICKS 400u // leaves time to print one UART line (~1,740 cycles/character)
 
 static volatile uint32_t barks;
 
@@ -55,7 +55,9 @@ int main() {
     WSH_AON_IRQ_EN         = WSH_AON_IRQ_EN_WDT_BARK_MASK;
     set_interrupt_enable(1, WSH_IRQ_AON);
     set_global_irq_enable(1);
-    wsh_aon_init(49, 0, 0); // base tick = 50 cycles
+    printf("[WSH] watchdog: bark 0x%x, bite 0x%x ticks\n", BARK_TICKS, BITE_TICKS);
+    uart_write_flush();
+    wsh_aon_init(999, 0, 0); // base tick = 1000 cycles
     wsh_wdt_start(BARK_TICKS, BITE_TICKS);
 
     // 1. kicked every ~50 ticks for 600 ticks: no bark
@@ -66,15 +68,14 @@ int main() {
     }
     if (barks || (WSH_PINMUX_WAKE_STATUS & WSH_PINMUX_WAKE_STATUS_WDT_BARK_MASK))
         return fail(1, "watchdog barked although kicked");
-    printf("[WSH] kicked watchdog stayed quiet for 600 ticks\n");
 
-    // 2. no kicks: bark interrupt and HOST_WAKE event after BARK_TICKS
+    // 2. no kicks (and no printing until the bark: a UART line outlasts the bark timeout): bark interrupt and HOST_WAKE event after BARK_TICKS
     while (!barks && WSH_AON_WDT_COUNT < BITE_TICKS)
         ;
     uint32_t at = WSH_AON_WDT_COUNT;
     if (!barks || at < BARK_TICKS) return fail(2, "no bark interrupt at the bark count");
     if (!(WSH_PINMUX_WAKE_STATUS & WSH_PINMUX_WAKE_STATUS_WDT_BARK_MASK)) return fail(3, "bark not a wake event");
-    printf("[WSH] bark interrupt at count 0x%x, HOST_WAKE event latched; waiting for the bite\n", at);
+    printf("[WSH] kicked: quiet for 600 ticks; unkicked: bark IRQ at 0x%x + wake event\n", at);
     uart_write_flush();
 
     // 3. bite: the SoC resets; execution continues in main() on the second boot
