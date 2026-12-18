@@ -15,7 +15,7 @@
 # Usage:
 #   scripts/setup_cloud.sh            install everything (idempotent), then --check
 #   scripts/setup_cloud.sh --check    print versions + disk, exit 0 only if ready
-#   scripts/setup_cloud.sh --tools    install tools only (no repo/PDK steps)
+#   scripts/setup_cloud.sh --tools    install + check tools only (no repo/PDK steps; used by CI)
 #   scripts/setup_cloud.sh --list-layers [image:tag]   show an image's layers
 #
 # The script is self-contained so it can also be pasted into the cloud
@@ -59,11 +59,26 @@ APT_PKGS=(
   libqt6xml6t64 libgit2-1.7 libruby3.2
   python3-tk                       # KLayout embeds Python 3.12; IHP PyCell API imports tkinter
   z3 boolector                     # extra SMT solvers for SymbiYosys (yices ships with yosys)
+  # every other library package the tool binaries load (ldd over /foss/tools and
+  # /opt/or-tools, mapped with dpkg -S): a bare ubuntu:24.04 container (CI) lacks
+  # some that a full VM image has. apt skips the ones already installed.
+  libapparmor1 libasyncns0 libb2-1 libblkid1 libboost-iostreams1.83.0 libboost-thread1.83.0 libbrotli1
+  libbsd0 libbz2-1.0 libc6 libcap2 libcom-err2 libcrypt1 libcurl3t64-gnutls libdbus-1-3 libdouble-conversion3
+  libduktape207 libegl1 libexpat1 libffi8 libflac12t64 libfontconfig1 libfreetype6 libgcc-s1 libgcrypt20
+  libgl1 libglib2.0-0t64 libglvnd0 libglx0 libgmp10 libgnutls30t64 libgomp1 libgpg-error0 libgraphite2-3
+  libgssapi-krb5-2 libharfbuzz0b libhogweed6t64 libhttp-parser2.9 libicu74 libidn2-0 libk5crypto3
+  libkeyutils1 libkrb5-3 libkrb5support0 libldap2 liblz4-1 liblzma5 libmd0 libmd4c0 libmount1 libmp3lame0
+  libmpc3 libmpfr6 libmpg123-0t64 libncursesw6 libnettle8t64 libnghttp2-14 libogg0 libopus0 libp11-kit0
+  libpcre2-16-0 libpcre2-8-0 libpng16-16t64 libproxy1v5 libpsl5t64 libpulse0 libpython3.12t64 libqt6dbus6t64
+  libqt6opengl6t64 libqt6openglwidgets6t64 libreadline8t64 librtmp1 libsasl2-2 libselinux1 libsndfile1
+  libssh-4 libssh2-1t64 libssl3t64 libstdc++6 libsystemd0 libtasn1-6 libtinfo6 libunistring5 libvorbis0a
+  libvorbisenc2 libx11-6 libx11-xcb1 libxau6 libxcb1 libxdmcp6 libxkbcommon0 libzstd1 zlib1g
 )
 
 PY_PKGS=(
   cocotb==2.1.0 numpy==2.5.5 scipy==1.18.1 pytest==9.2.0 PyYAML==6.0.5
   matplotlib==3.11.2
+  click==8.5.0                      # SymbiYosys (sby) imports it
   klayout==0.30.12                 # klayout.db for the IHP DRC runner; match the binary
 )
 
@@ -88,8 +103,18 @@ as_root() { if [[ $EUID -eq 0 ]]; then "$@"; else sudo "$@"; fi; }
 write_fetcher() {
   FETCHER="$LOGDIR/oci_fetch.py"
   cat > "$FETCHER" <<'PYEOF'
-import hashlib, json, os, sys, tarfile, urllib.request
+import hashlib, json, os, sys, tarfile, time, urllib.error, urllib.request
 REG = "https://registry-1.docker.io"
+def retry(fn, *a, tries=5):
+    """Docker Hub answers the odd request with 400/429/5xx or drops it; back off and retry."""
+    for k in range(tries):
+        try:
+            return fn(*a)
+        except (urllib.error.URLError, ConnectionError, TimeoutError, tarfile.ReadError, EOFError) as e:
+            if k == tries - 1:
+                raise
+            print(f"retry {k + 1}/{tries - 1} after {type(e).__name__}: {e}", flush=True)
+            time.sleep(5 * 2 ** k)
 ACCEPT = ("application/vnd.oci.image.index.v1+json,"
           "application/vnd.docker.distribution.manifest.list.v2+json,"
           "application/vnd.docker.distribution.manifest.v2+json,"
@@ -138,9 +163,9 @@ def get(repo, digest, dest, inc):
         sys.exit(f"digest mismatch {digest} != {got}")
     print(f"{digest[:19]}: {hr.n/1e6:.0f} MB, {n} entries")
 if sys.argv[1] == "ls":
-    ls(sys.argv[2])
+    retry(ls, sys.argv[2])
 else:
-    get(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:])
+    retry(get, sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:])
 PYEOF
 }
 
@@ -245,7 +270,7 @@ ver() {          # label, command...  -> prints first line of output
   if out=$("${@:2}" 2>&1 | grep -v '^\s*$' | head -n 1) && [[ -n "$out" ]]; then
     printf "  %-12s %s\n" "$1" "$out"
   else
-    printf "  %-12s MISSING\n" "$1"; BAD=1
+    printf "  %-12s MISSING (%s)\n" "$1" "$("${@:2}" 2>&1 | grep -v '^\s*$' | tail -n 1 | cut -c1-120)"; BAD=1
   fi
 }
 
@@ -264,7 +289,7 @@ do_check() {
   ver verible    bash -c 'verible-verilog-lint --version | head -n 1'
   ver python     python3 --version
   ver py-pkgs    python3 -c 'import cocotb, numpy, scipy, klayout.db as k; print("cocotb", cocotb.__version__, "numpy", numpy.__version__, "scipy", scipy.__version__, "klayout.db", k.__version__ if hasattr(k,"__version__") else "ok")'
-  if [[ -n "$REPO" ]]; then
+  if [[ -n "$REPO" && $WITH_REPO -eq 1 ]]; then
     local sub=OK g
     for g in ihp13/sg13cmos5l/libs.tech/klayout/tech/drc/run_drc.py ihp13/sg13g2/ihp-sg13g2/libs.tech/klayout \
              ihp13/sg13g2/ihp-sg13g2/libs.tech/klayout/python/pycell4klayout-api/source/python/cni; do
@@ -276,6 +301,8 @@ do_check() {
     else
       printf "  %-12s %s\n" "pdk-gds" "MISSING (run scripts/download_gds.sh)"; BAD=1
     fi
+  elif [[ $WITH_REPO -eq 0 ]]; then
+    printf "  %-12s %s\n" "pdk" "skipped (--tools)"
   else
     printf "  %-12s %s\n" "repo" "not found: PDK checks skipped"
   fi

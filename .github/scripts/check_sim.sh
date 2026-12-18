@@ -13,9 +13,9 @@ expected_lines=(
   "\[JTAG\] Resumed hart 0"
   "\[UART\] Hello World from Croc v2!"
   "\[UART\]   iDMAEnable: 0"
-  "\[UART\]   Core: CVE2, RV32CIU"
+  "\[UART\]   Core: CVE2, RV32CIMU"        # WSH-1: M extension on (ADR 0005)
   "\[UART\]   PMPEnable: 0"
-  "\[UART\]   SRAM: 2h banks x 200h words"
+  "\[UART\]   SRAM: 2h banks x 800h words" # WSH-1: 16 KiB SRAM (ADR 0002)
   "\[UART\]   Debug\s*: present"
   "\[UART\]   Bootrom\s*: present"
   "\[UART\]   CLINT\s*: present"

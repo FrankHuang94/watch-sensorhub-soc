@@ -83,6 +83,7 @@ sources:
       - rtl/test/croc_vip.sv
       - rtl/test/wsh_spi_dev_model.sv
       - rtl/test/wsh_i2s_mic_model.sv
+      - rtl/test/wsh_tb_monitor.sv
       - rtl/test/tb_croc_soc.sv
 
   - target: any(genesys2, basys3)

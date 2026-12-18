@@ -120,7 +120,7 @@ Signal engine. One shared datapath (EMA DC removal, 8-tap FIR on one MAC, peak d
 | `0x14C` | IMU_FIR67 | RW | `0x0002000C` | `C6[11:0]`=12<br>`C7[27:16]`=2 |
 | `0x150` | IMU_DBG_MAG | RO | `0x00000000` | Last magnitude estimate (u17)<br>`MAG[16:0]`=0 |
 | `0x154` | IMU_DBG_LP | RO | `0x00000000` | Last filtered sample (s18)<br>`LP[17:0]`=0 |
-| `0x158` | IMU_DBG_THR | RO | `0x00000000` | Current peak threshold<br>`THR[17:0]`=0 |
+| `0x158` | IMU_DBG_THR | RO | `0x0000019A` | Current peak threshold, max(envelope x THR_FRAC/16, THR_MIN): THR_MIN after reset<br>`THR[17:0]`=410 |
 | `0x200` | PPG_CFG | RW | `0x00000034` | `DC_SHIFT[3:0]`=4<br>`DECIM2[4]`=1: average sample pairs (100 -> 50 Hz)<br>`INVERT[5]`=1: reflective PPG dips at systole |
 | `0x204` | PPG_PK_CFG | RW | `0x00002628` | `THR_FRAC[3:0]`=8<br>`ENV_ATTACK[7:4]`=2<br>`ENV_DECAY[11:8]`=6<br>`DROP_SHIFT[15:12]`=2 |
 | `0x208` | PPG_THR_MIN | RW | `0x00000010` | `THR[17:0]`=16: ADC counts |
@@ -138,7 +138,7 @@ Signal engine. One shared datapath (EMA DC removal, 8-tap FIR on one MAC, peak d
 | `0x248` | PPG_FIR45 | RW | `0x002A0045` | `C4[11:0]`=69<br>`C5[27:16]`=42 |
 | `0x24C` | PPG_FIR67 | RW | `0x0003000E` | `C6[11:0]`=14<br>`C7[27:16]`=3 |
 | `0x254` | PPG_DBG_LP | RO | `0x00000000` | `LP[17:0]`=0 |
-| `0x258` | PPG_DBG_THR | RO | `0x00000000` | `THR[17:0]`=0 |
+| `0x258` | PPG_DBG_THR | RO | `0x00000010` | Current peak threshold: THR_MIN after reset<br>`THR[17:0]`=16 |
 
 ## I2S (`0x20006000`)
 
@@ -146,7 +146,7 @@ I2S receiver; the SoC drives SCK and WS. 16-bit mono samples feed the VAD and an
 
 | Offset | Register | Access | Reset | Fields |
 |---|---|---|---|---|
-| `0x000` | CTRL | RW | `0x00001704` | `EN[0]`=0<br>`SLOT[1]`=0: 0 = left (WS low), 1 = right<br>`FRAME64[2]`=1: 1 = 64 SCK per frame (2 x 32-bit slots, e.g. INMP441), 0 = 32<br>`SCK_DIV[15:8]`=23: SCK = clk / (2 * (SCK_DIV + 1)); 23 -> 1.042 MHz at 50 MHz, fs = SCK / 64 = 16.28 kHz |
+| `0x000` | CTRL | RW | `0x00001704` | `EN[0]`=0<br>`SLOT[1]`=0: 0 = left (WS low), 1 = right<br>`FRAME64[2]`=1: 1 = 64 SCK per frame (2 x 32-bit slots, e.g. INMP441), 0 = 32<br>`SCK_DIV[15:8]`=23: SCK = clk / (2 * (SCK_DIV + 1)); 23 -> 1.042 MHz at 50 MHz, fs = SCK / 64 = 16.28 kHz. Values below 3 act as 3 (the SD input synchronizer needs a half period of >= 4 cycles) |
 | `0x004` | STATUS | RO | `0x00000000` | `LEVEL[3:0]`<br>`OVF[4]` |
 | `0x008` | RXDATA | RO | `0x00000000` | Pop one sample (sign-extended s16)<br>`SAMPLE[31:0]` |
 | `0x00C` | FIFO_WM | RW | `0x00000004` | `WM[3:0]`=4 |

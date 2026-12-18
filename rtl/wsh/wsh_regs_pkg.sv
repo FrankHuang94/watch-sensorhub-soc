@@ -394,7 +394,7 @@ package wsh_regs_pkg;
   localparam int unsigned SE_IMU_DBG_LP_LP_LSB = 0;
   localparam int unsigned SE_IMU_DBG_LP_LP_W = 18;
   localparam logic [11:0] SE_IMU_DBG_THR = 12'h158;
-  localparam logic [31:0] SE_IMU_DBG_THR_RST = 32'h00000000;
+  localparam logic [31:0] SE_IMU_DBG_THR_RST = 32'h0000019A;
   localparam int unsigned SE_IMU_DBG_THR_THR_LSB = 0;
   localparam int unsigned SE_IMU_DBG_THR_THR_W = 18;
   localparam logic [11:0] SE_PPG_CFG = 12'h200;
@@ -496,7 +496,7 @@ package wsh_regs_pkg;
   localparam int unsigned SE_PPG_DBG_LP_LP_LSB = 0;
   localparam int unsigned SE_PPG_DBG_LP_LP_W = 18;
   localparam logic [11:0] SE_PPG_DBG_THR = 12'h258;
-  localparam logic [31:0] SE_PPG_DBG_THR_RST = 32'h00000000;
+  localparam logic [31:0] SE_PPG_DBG_THR_RST = 32'h00000010;
   localparam int unsigned SE_PPG_DBG_THR_THR_LSB = 0;
   localparam int unsigned SE_PPG_DBG_THR_THR_W = 18;
 
