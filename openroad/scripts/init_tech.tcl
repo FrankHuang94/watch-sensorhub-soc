@@ -54,9 +54,24 @@ foreach file [glob -directory $pdk_sram_lef RM_IHPSG13*.lef] {
 }
 
 # Set layers used for estimate_parasitics
+# WSH-1 (Phase 7): Croc derives the estimate from Metal3's LEF values
+# (0.092 fF/um, 0.52 ohm/um: no coupling, no vias). OpenRCX on our routed chip
+# measured 0.185 fF/um and 3.76 ohm/um (vias included) on average, and timing
+# repair against the LEF values left -6.6 ns after routing. WSH_WIRE_RC=lef
+# restores Croc's behaviour; otherwise WSH_WIRE_R (kohm/um) and WSH_WIRE_C
+# (pF/um) default to the measured values. ADR 0011 item 8.
 proc setDefaultParasitics {} {
-	set_wire_rc -clock -layer Metal3
-	set_wire_rc -signal -layer Metal3
+	if {[info exists ::env(WSH_WIRE_RC)] && $::env(WSH_WIRE_RC) eq "lef"} {
+		set_wire_rc -clock -layer Metal3
+		set_wire_rc -signal -layer Metal3
+		return
+	}
+	set r [expr {[info exists ::env(WSH_WIRE_R)] ? $::env(WSH_WIRE_R) : 0.00376}]
+	set c [expr {[info exists ::env(WSH_WIRE_C)] ? $::env(WSH_WIRE_C) : 0.000185}]
+	set_wire_rc -clock  -resistance $r -capacitance $c
+	set_wire_rc -signal -resistance $r -capacitance $c
+	# estimate_parasitics -global_routing uses per-layer values instead
+	foreach layer {Metal2 Metal3 Metal4} {set_layer_rc -layer $layer -capacitance $c}
 }
 
 # Tie cell pins
