@@ -1,8 +1,5 @@
 # 07 — Physical design: from gates to a layout on IHP 130 nm
 
-> **Draft, phase blocked.** Detailed routing stalls at about 50 violations in one
-> pin-dense patch of the signal engine (docs/STATUS.md, blocker B1). Sections marked
-> `{{...}}` are filled once routing closes.
 
 **Phase 7 of WSH-1.** Phase 6 gave us a netlist: a list of about 50,000
 standard cells (small pre-drawn logic gates and flip-flops) and the wires
@@ -20,7 +17,19 @@ The steps, all run with Croc's OpenROAD and KLayout scripts:
 
 ## What we built
 
-{{RESULTS_TABLE}}
+| Item | Result | Evidence |
+|---|---|---|
+| Die / chip with seal ring | 1.916 mm / 2.0 × 2.0 mm, IHP SG13CMOS5L, 5 routing layers | `klayout/out/croc.sealed.gds.gz` (gzipped GDS goes to a Release) |
+| Core utilization (cells + SRAM) | 58.0 % | backend log, DPL-0009 |
+| Detailed-routing violations | **0** (wire 2.64 m, 429,611 vias) | `openroad/reports/04_croc_route_drc.rpt` |
+| Setup slack, 50 MHz, typical corner (OpenRCX wires) | **+0.28 ns**, TNS 0 | `scripts/sta_postroute.tcl` |
+| Hold slack, fast corner | **+0.02 ns**, TNS 0 | same |
+| Reset tree (recovery/removal) | +14.1 ns | same, "asynchronous" path group |
+| Slow corner (1.08 V, 125 °C cells) | −12.0 ns: about 31 MHz | `WSH_STDCELL_TT_LIB=…ss…` |
+| Routed-netlist firmware tests | helloworld, step/heart-rate, VAD: PASS | `scripts/sim_routed.sh` |
+| Full DRC | {{DRCSHORT}} | `klayout/run_drc.sh --full` |
+| LVS | {{LVSSHORT}} | `scripts/run_lvs.sh` |
+| Backend runtime | place 7 min, CTS 2 min, GRT + repair 4 min, detailed route 1 h 41 min | `build/logs/route6.log` |
 
 ## Floorplan: where do two big SRAMs go?
 
@@ -80,7 +89,29 @@ multi-input cell types (14,286 instances) by one 0.42 µm site on each side cost
 
 ## Timing after routing
 
-{{TIMING}}
+**Static timing analysis (STA)** adds up the delay of every path from one
+flip-flop to the next and compares it with the 20 ns clock period. After
+routing, the wire delays come from **extraction**: OpenRCX reads every routed
+shape and computes its resistance and capacitance (written as a SPEF file).
+
+At the typical corner (1.2 V, 25 °C) the worst path, from the CPU through the
+bus into the sensor-hub register decode, arrives at 20.24 ns against a
+required time just after 20.5 ns: **+0.28 ns** of slack. Hold (paths that are
+too *fast*) passes everywhere, with the tightest at the fast corner,
++0.02 ns, into the SRAM inputs that Phase 6 flagged; the router's hold repair
+added the buffers it needed. The reset network, modelled as an ideal 2 ns tree in Phase 6, is
+now a real buffer tree with 14.1 ns of margin.
+
+Two caveats. First, **the slow corner fails**: with the 1.08 V, 125 °C
+standard-cell library the worst path misses by 12 ns, which means a worst-case
+part runs at about 31 MHz. Croc signs off at typical and fast only, and that
+is the acceptance basis here, but a product would need either a lower clock,
+a delay-oriented synthesis of the long paths, or a pipeline register on the
+bus into the user domain (decision D17). Second, the design-rule limits on
+**slew and capacitance** show 166 markers: 138 are the GPIO, UART and JTAG pads
+driving the off-chip load assumed in Croc's constraints, and about 28 are
+small internal overshoots (0.10-0.11 pF against a 0.09 pF limit, fanout up
+to 21 against 16). Timing above already includes their effect.
 
 ## Sign-off checks
 
@@ -91,11 +122,32 @@ multi-input cell types (14,286 instances) by one 0.42 µm site on each side cost
 {{LVS}}
 
 ### Simulating the routed netlist
-{{GLSIM}}
+Verilator simulated the routed netlist (`openroad/out/croc.v`, pads
+included, about 50,000 cells) running real firmware: `helloworld` (UART),
+`test_wsh_se` (step counter and heart rate through the signal engine, results
+checked against the Python models) and `test_wsh_vad` (voice detector and
+pre-roll ring). All three pass in 1, 11 and 34 seconds. Verilator has no
+delays, so this checks that layout changed no logic (clock gates, cloned and
+resized cells, multi-bit flip-flops); the STA above checks the delays.
+Placement merges flip-flops into 2- and 4-bit cells whose library models
+Verilator cannot run, so `scripts/ez130_sim_models.py` generates
+simulation-only models for them (ADR 0011 item 3).
 
 ## Layout images
 
-{{IMAGES}}
+![Whole chip](img/layout_p7_chip.png)
+
+*The 2 × 2 mm chip: I/O pads around the edge, the two SRAM banks (green
+blocks) in the top-left and bottom-left corners, logic in the band between
+them and the column on the right.*
+
+![SRAM band](img/layout_p7_band.png)
+
+*The logic band between the banks, with both banks' pin rows facing it.*
+
+![Logic](img/layout_p7_logic.png)
+
+*Standard-cell rows and routing in the right-hand logic column.*
 
 ## What broke and how we fixed it
 

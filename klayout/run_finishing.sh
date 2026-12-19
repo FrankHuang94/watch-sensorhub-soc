@@ -26,6 +26,9 @@ fi
 ################
 # Source environment
 source "../env.sh"
+# WSH-1: the PDK filler macros read PDK_ROOT/PDK, which Croc's container sets
+export PDK_ROOT="${PDK_ROOT:-$CROC_ROOT/ihp13}"
+export PDK="${PDK:-sg13cmos5l}"
 
 
 ###############
