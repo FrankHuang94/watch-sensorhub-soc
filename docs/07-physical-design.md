@@ -27,8 +27,8 @@ The steps, all run with Croc's OpenROAD and KLayout scripts:
 | Reset tree (recovery/removal) | +14.1 ns | same, "asynchronous" path group |
 | Slow corner (1.08 V, 125 °C cells) | −12.0 ns: about 31 MHz | `WSH_STDCELL_TT_LIB=…ss…` |
 | Routed-netlist firmware tests | helloworld, step/heart-rate, VAD: PASS | `scripts/sim_routed.sh` |
-| Full DRC | {{DRCSHORT}} | `klayout/run_drc.sh --full` |
-| LVS | {{LVSSHORT}} | `scripts/run_lvs.sh` |
+| Full DRC | 7 density markers open; 873 recommended-rule markers waived; all else 0 | `klayout/run_drc.sh --full` |
+| LVS | not completed (4 h limit); substitute checks pass | `scripts/run_lvs.sh` |
 | Backend runtime | place 7 min, CTS 2 min, GRT + repair 4 min, detailed route 1 h 41 min | `build/logs/route6.log` |
 
 ## Floorplan: where do two big SRAMs go?
@@ -52,7 +52,7 @@ top metal (reserved here for power) can pass over it.
 | 3 | Banks in the **top-left and bottom-left corners**, pins facing each other across a 678 µm logic band | 0.55 | Global routing: zero overflow, 20 % of routing resources used. Detailed routing converged (below) |
 
 **Placement density** is the target fraction of each small area that cells may
-fill; lower values spread cells out and leave room for wires. Attempt 3 is the
+fill. Attempt 3 is the
 textbook arrangement: macros at the edges, pins facing the middle, so every
 SRAM net has a short, unobstructed path.
 
@@ -104,10 +104,8 @@ now a real buffer tree with 14.1 ns of margin.
 
 Two caveats. First, **the slow corner fails**: with the 1.08 V, 125 °C
 standard-cell library the worst path misses by 12 ns, which means a worst-case
-part runs at about 31 MHz. Croc signs off at typical and fast only, and that
-is the acceptance basis here, but a product would need either a lower clock,
-a delay-oriented synthesis of the long paths, or a pipeline register on the
-bus into the user domain (decision D17). Second, the design-rule limits on
+part runs at about 31 MHz. Croc signs off at typical and fast only, our
+acceptance basis; options are below (decision D17). Second, the design-rule limits on
 **slew and capacitance** show 166 markers: 138 are the GPIO, UART and JTAG pads
 driving the off-chip load assumed in Croc's constraints, and about 28 are
 small internal overshoots (0.10-0.11 pF against a 0.09 pF limit, fanout up
@@ -116,10 +114,45 @@ to 21 against 16). Timing above already includes their effect.
 ## Sign-off checks
 
 ### DRC
-{{DRC}}
+Full DRC is IHP's KLayout rule deck with every table on, including the
+"recommended" rules, which carry an R suffix and are advice rather than
+requirements. It ran on the sealed layout (101 min, 3 jobs), on the layout
+with metal fill (154 min, 2 jobs), and density-only on the final layout with
+metal and active fill. **Fill** is dummy metal and active shapes added to
+empty areas, so that chemical-mechanical polishing (CMP) sees an even surface;
+density rules check that the fill achieved this.
+
+| Rules | Markers | Status |
+|---|---|---|
+| Everything not listed below (metal, via, poly, active, well, antenna, latch-up, seal ring, angles) | 0 | clean |
+| `Pad.fR_M2/M3/M4/TM1` (recommended metal exit length at pads) | 797 | waived: Croc's unchanged pad ring and IO cells; recommended rule |
+| `Pad.dR`, `Pad.d1R` (recommended pad-to-seal and pad-to-active space) | 76 | waived: same pad ring; IHP notes the distance depends on the bonding method |
+| `M1.j`, `M2.j`, `AFil.g` (minimum global density) | 3 → 0 | fixed by metal fill and active fill |
+| `M1Fil.h`-`M4Fil.h` (Metal1-4 plus fill ≥ 25 % in any 800 µm window) | 7 | **open** |
+
+The open markers sit over the right-hand logic column. There the measured coverage is
+22.8-25.9 %, against 42-57 % in the SRAM corner. The window is so densely routed that IHP's filler,
+whose smallest shape is a 1 µm square, finds almost no legal spot. Closing it
+needs either smaller fill shapes, OpenROAD's own fill inserted before the last
+routing pass, or a lower placement density in that column (decision D18).
+Two of IHP's fill-check tables (`activfiller`, `gatpolyfiller`) were killed for
+lack of memory on this 15 GB VM and have not been run.
 
 ### LVS
-{{LVS}}
+IHP ships a KLayout LVS deck for this process, and `scripts/run_lvs.sh`
+now prepares everything it needs: the schematic is our routed netlist turned
+into SPICE (`scripts/verilog2spice.py`) with the standard-cell, SRAM and IO
+cell netlists. Two problems in KLayout's netlist reader needed
+workarounds: it cuts an include path at the first '-', and it cannot read the
+IO library's resistor syntax. The whole-chip run then extracted the layout in
+6 minutes but did not finish comparing within its 4-hour limit; it never
+left the deck's per-transistor model-mapping step (about a million
+transistors). **LVS is therefore not done.** Substitute checks: the router
+reports 0 open or shorted nets, antenna repair ends with 0 violations, and the
+GDS is written from the same database as the netlist we simulated, which runs
+firmware correctly. Next step: run `scripts/run_lvs.sh` on a larger machine, or
+skip the RF-transistor mapping, which a digital chip does not need
+(decision D19).
 
 ### Simulating the routed netlist
 Verilator simulated the routed netlist (`openroad/out/croc.v`, pads
@@ -128,10 +161,7 @@ included, about 50,000 cells) running real firmware: `helloworld` (UART),
 checked against the Python models) and `test_wsh_vad` (voice detector and
 pre-roll ring). All three pass in 1, 11 and 34 seconds. Verilator has no
 delays, so this checks that layout changed no logic (clock gates, cloned and
-resized cells, multi-bit flip-flops); the STA above checks the delays.
-Placement merges flip-flops into 2- and 4-bit cells whose library models
-Verilator cannot run, so `scripts/ez130_sim_models.py` generates
-simulation-only models for them (ADR 0011 item 3).
+resized cells, multi-bit flip-flops); the STA above checks the delays. Multi-bit flip-flops use simulation-only models (`scripts/ez130_sim_models.py`, ADR 0011 item 3).
 
 ## Layout images
 
@@ -178,4 +208,28 @@ them and the column on the right.*
 
 ## Questions an engineering leader would ask
 
-{{QA}}
+**Is the chip ready to tape out?** Not yet, though it is close.
+Routing is clean, timing meets 50 MHz at the typical and fast corners, and the
+routed netlist runs our firmware. Four gaps remain: metal density in one
+region (7 markers), whole-chip LVS, the slow corner (about 31 MHz worst case)
+and power (D13: clock gating is still to do).
+
+**Why did routing take three tries and a day?** Detailed routing on 4 vCPUs takes
+hours, and the VM restarted twice. The real cause was a pin-access hotspot
+that only shows up at the very end of routing: 99.9 % of violations clear in
+the first hour, and the last 50 decide whether you are done. Re-placement with spacing fixed it, at 4.5 % more cell area.
+
+**How much should we trust the timing numbers?** More than Phase 6's.
+Pre-layout timing said +6.7 ns of margin, and the first routed layout was at
+−6.6 ns, because Croc's wire model ignores coupling and vias. We now calibrate
+the estimate against extracted wires and sign off with extraction. The
+remaining uncertainty is the rule file: IHP ships one for its 7-metal process,
+and we use 5 of those layers. Our wiring is 99.8 % on Metal2-4, which match.
+
+**What does the slow corner mean commercially?** A part made at the slow
+corner and run hot cannot hold 50 MHz. The product needs 50 MHz only while
+processing audio and sensors, which is a small fraction of the time. Options,
+cheapest first: run at 32 MHz and check that the firmware still keeps up
+(Phase 5 showed the CPU asleep 99 % of the time, so it probably does), add a
+register stage on the bus into the sensor hub, or re-synthesize the long paths
+for speed (area cost).

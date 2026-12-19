@@ -3,9 +3,10 @@
 _Last updated: 2026-12-18, Phase 6 session (PR #7 merged into `main`)._
 
 ## Current phase
-**Phase 7: Physical design, IHP 130 nm: BLOCKED in detailed routing** (branch `phase7-physical-design`, no PR yet).
-Phase 6 is merged (PR #8). Floorplan, placement, CTS and global routing are done and clean; detailed routing stalls
-at ~50 shorts/spacing violations in one pin-dense hotspot. See Blockers.
+**Phase 7: Physical design, IHP 130 nm: routed and timed, two sign-off items open** (branch
+`phase7-physical-design`). Routing 0 violations; setup +0.28 ns (tt) / hold +0.02 ns (ff) with OpenRCX wires at
+50 MHz; routed-netlist firmware tests pass. Open: 7 metal-density markers in the logic column (B2) and
+whole-chip LVS not completed (B3). Phase 6 is merged (PR #8).
 
 ## Done
 - Phase 0: native toolchain (IIC-OSIC-TOOLS 2026.09 tool layers), Croc baseline to DRC-clean GDS.
@@ -46,42 +47,25 @@ at ~50 shorts/spacing violations in one pin-dense hotspot. See Blockers.
   `scripts/power.sh` (`sw/wsh/power_s{1,2,3}.c`, SAIF → `scripts/saif_window.py` → `scripts/saif_to_pins.py` →
   OpenROAD); ADR 0010; phase doc `docs/06-synthesis-timing.md`.
 
-## Next (Phase 7, resume)
-Read only the brief's Phase 7 section and the Blockers entry below. Owner picks the routing fix (B1 options), then:
-finishing (`./run_backend.sh --finishing`, `klayout/run_finishing.sh --gds --seal`), post-route STA
-(`openroad/scripts/sta_postroute.tcl`, plus the slow corner via `WSH_STDCELL_TT_LIB`; the first try on the
-53-violation checkpoint exited early after EST-0026 "missing route" warnings, expected while nets are unfinished),
-`klayout/run_drc.sh --full`, LVS (`scripts/verilog2spice.py` + IHP `run_lvs.py`), routed gate-level sims
-(`scripts/sim_routed.sh helloworld test/test_wsh_se test/test_wsh_vad`), screenshots, then fill the placeholders in
-`docs/07-physical-design.md` and ADR 0011 and open the PR. D13 (clock gating) was answered "after layout".
+## Next
+Owner decides D17-D19, then either finish Phase 7's sign-off items (B2 density, B3 LVS) or move them to tape-out
+preparation. Reproduce the layout with `cd openroad && ./run_backend.sh --all` (≈ 2.5 h: placement 7 min, CTS 2 min,
+detailed routing ≈ 1 h 40 min), `cd klayout && ./run_finishing.sh --gds --seal --fill`, then
+`scripts/sta_postroute.tcl` (OpenRCX), `klayout/run_drc.sh --full --jobs 2`, `scripts/run_lvs.sh`,
+`scripts/sim_routed.sh helloworld test/test_wsh_se test/test_wsh_vad`. Active fill needs about 13 GB of RAM: run it
+alone.
 
 ## Blockers
-**B1: detailed routing does not converge in one hotspot (stuck rule hit, 2026-12-18).**
-- Where: a ~25 × 70 µm patch at x 1462-1485, y 1030-1100 µm in the signal engine (`i_user/i_se`): 42 of the
-  remaining 53 violations (Metal2-4 shorts and spacing between `i_se.cfg_*` configuration nets and the AOI221/NOR/NAND
-  read/select logic around them). Two small spots elsewhere: 9 at (1022, 892) next to clock net
-  `clknet_1_0__leaf_soc_clk_i`, 2 Metal1 spacing at (348, 1022). Local cell utilization there is only 44 %, so it is
-  pin-access density (many 5-input AOI221 cells fed by ~300 configuration bits), not area.
-- Global routing is clean (0 overflow, 20 % of capacity used); detailed routing goes 75,052 → 2,099 (pass 5) → 369
-  (pass 10) → 169 → 50, then stalls. The lost continuous run 3 reached 7 at pass 46 after 5.7 h before a container
-  restart killed it, so a very long uninterrupted run might finish, but this VM restarts.
-- Three distinct fixes tried: (1) checkpointed continuation stages (`04b_drt_continue.tcl`): 369 → 169 → 50 → 53,
-  each restart re-disturbs wiring (50 → 128 → 58); (2) local ECO that pads and re-legalises the ~175 hotspot cells and
-  re-routes their 328 nets (`04x_eco_hotspot.tcl`, `WSH_ECO_PAD=2`): first stale guides (DRT-0218, fixed with a fresh
-  global route), then DRT-0206 checkConnectivity on `i_croc/_3884_/A` after 4 passes; (3) rip-up and re-route of the
-  478 hotspot nets without moving cells (`WSH_ECO_PAD=0`): 393 violations after 10 passes.
-- Best hypothesis: placement packs the signal engine's configuration-mux cells too tightly for Metal2 pin access;
-  the router can only fix it by moving cells, which it cannot do.
-- Options for the owner (recommended first):
-  a. Re-place with padding on the pin-dense multi-input cells (`set_placement_padding -masters {AOI221X1 OAI221X1
-     AOI222X1 OAI2BB2X2 ...} -left 1 -right 1` in `02_placement.tcl`) and re-route in one stage; ≈ 4-6 h of compute,
-     ideally in a session that does nothing else so a restart costs less.
-  b. RTL: fewer configuration bits in the signal engine (also the Phase 6 area lever in ADR 0010), e.g. fixed
-     shift amounts; changes the design and needs regression.
-  c. Keep the current placement and run detailed routing uninterrupted for 6-8 h (run 3 reached 7); 0 is not proven.
-- State kept on the VM only (build outputs are not committed): `openroad/save/04_croc.routed.zip` = 53-violation
-  routing; `openroad/save/03_croc.cts.zip`, `04-01_croc.grt_repaired.zip` for a re-run. Re-creating the routed
-  checkpoint from scratch takes ≈ 4 h (`./run_backend.sh --all` then `04b` stages).
+**B1 (routing hotspot): resolved 2026-12-19** by pin-access padding (ADR 0011 item 9); detailed routing 0 violations.
+
+**B2: metal density in the logic column (open).** `M1Fil.h`-`M4Fil.h`: Metal1-4 plus fill must cover ≥ 25 % of any
+800 µm window; the two windows over the right-hand logic column measure 22.8-25.9 % after IHP's filler (smallest
+fill shape 1 µm, cannot fit between dense routes). Options in D18.
+
+**B3: whole-chip LVS not completed (open).** IHP's deck extracts the layout in 6 min, then stays in its RF-MOS
+model-mapping pass (Ruby, ~1 M transistors) past a 4 h limit on 4 vCPU / 15 GB. Substitutes: router 0 opens/shorts,
+antenna 0, routed-netlist firmware tests pass. Options in D19. Also: DRC tables `activfiller`/`gatpolyfiller` were
+OOM-killed and are not yet run.
 
 ## Decisions for owner review
 | # | Decision | Where | Why it needs you |
@@ -100,6 +84,9 @@ finishing (`./run_backend.sh --finishing`, `klayout/run_finishing.sh --gds --sea
 | D14 | Area-oriented ABC recipe + 50 MHz as the synthesis default; pre-layout reset-tree model (2.0 ns) and hold repair in post-synthesis STA | ADR 0010 items 1, 3 | flow + sign-off assumptions |
 | D15 | Corner floorplan: SRAM bank 0 top-left (R0), bank 1 bottom-left (MX), logic between them and in a 589 µm column on the right; stacked banks and a 2.2 mm die rejected; placement density 0.55 | ADR 0011 items 1, 5 | floorplan |
 | D16 | LVS and slow-corner inputs (EZ130 CDL, SS 1.08 V/125 °C library) fetched at run time from the pinned PDK archive, not committed | ADR 0011 item 4 | sign-off inputs |
+| D17 | Slow corner (SS 1.08 V/125 °C cells): setup −12.0 ns at 50 MHz, i.e. ~31 MHz worst case. Sign-off stays tt/ff (Croc's corners). Options: run at 32 MHz (CPU asleep 99 % in Phase 5, likely fine), a register stage on the bus into `user_domain`, or delay-oriented synthesis of the long paths | `docs/07-physical-design.md` §Timing | product spec vs area/schedule |
+| D18 | Density B2: (a) OpenROAD `density_fill` before final routing pass, (b) placement density 0.50 in the logic column, (c) smaller fill shapes if IHP's MxFil rules allow; recommended-rule DRC markers (`Pad.*R`, 873) waived as Croc's unchanged pad ring | ADR 0011 item 10 | tape-out readiness |
+| D19 | LVS B3: run `scripts/run_lvs.sh` on a ≥ 32 GB machine, or patch the deck to skip RF-MOS mapping for this digital design | ADR 0011 item 10 | sign-off method |
 | D12 | CI runs quick cocotb suites + one SoC test (< 10 min); full suites, hub demo and Croc tests only in `scripts/regress.sh` | ADR 0009 item 6 | CI scope |
 | D10 | VAD ring: configuration latched when RING_EN goes 0→1; overflow drops one word (+BUS_ERR) and keeps running, a bus error stops the ring; partial word discarded on stop; firmware stops the ring before gating `clk_vad` | ADR 0008 items 4, 6, 7 | bus-master policy |
 
@@ -111,20 +98,20 @@ finishing (`./run_backend.sh --finishing`, `klayout/run_finishing.sh --gds --sea
 - OpenROAD scripts hard-code `set_thread_count 8` (VM has 4 vCPU); left unmodified.
 
 ## Metrics trend
-| Metric | Phase 0 (Croc) | Phase 1 (models) | Phase 2 (peripherals) | Phase 3 (signal engine) | Phase 4 (VAD) | Phase 5 (firmware) | Phase 6 (synthesis) | Phase 7 (layout, blocked) |
+| Metric | Phase 0 (Croc) | Phase 1 (models) | Phase 2 (peripherals) | Phase 3 (signal engine) | Phase 4 (VAD) | Phase 5 (firmware) | Phase 6 (synthesis) | Phase 7 (layout) |
 |---|---|---|---|---|---|---|---|---|
 | Std-cell area (synth) | 57.5 kGE | budget: +50 kGE WSH (cap 60) + 3.4 kGE M ext | 73.7 kGE (peripherals 12.7, M ext 3.4) | 111.0 kGE (WSH 50.3: peripherals 12.7, SE ≈ 37.6) | 122.1 kGE (WSH 61.4: + VAD 11.1; VAD alone 8.6 with area mapping) | (no RTL change) | **103.7 kGE** (area recipe; WSH ≈ 48, 51.9 hier.) | 103.7 kGE (Phase 6 netlist) |
 | SRAM | 4 KiB, 0.159 mm² | decided: 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² (bank 1 = pre-roll ring) | firmware ≤ 3.8 KB of bank 0 | 16 KiB, 0.528 mm² | 16 KiB, corner floorplan |
-| Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) | (no P&R) | (no P&R) | (no P&R) | 57.5 % incl. SRAM macros (density 0.55) |
-| Setup WNS / hold WS (post-route, 100 MHz) | 0.00 / +0.10 ns | (WSH target 50 MHz) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | post-synth @50 MHz: +0.555 (clk_sys +6.72) / +0.050 after hold repair (raw −0.160) | after global route + repair: WNS +0.10 ns (TNS 0); post-route STA pending (B1) |
+| Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) | (no P&R) | (no P&R) | (no P&R) | 58.0 % incl. SRAM macros (density 0.55, +4.5 % padding) |
+| Setup WNS / hold WS (post-route, 100 MHz) | 0.00 / +0.10 ns | (WSH target 50 MHz) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | post-synth @50 MHz: +0.555 (clk_sys +6.72) / +0.050 after hold repair (raw −0.160) | **post-route (OpenRCX) @50 MHz: +0.28 ns tt / +0.02 ns ff hold, TNS 0**; SS corner −12.0 ns |
 | Power (OpenROAD default activity) | 23.8 mW @100 MHz | targets S1/S2/S3 ≤ 1.5/2.0/3.0 mW @50 MHz | - | - | - | CPU asleep 99.12 % of the demo | SAIF, pre-layout: S1 4.80, S2 6.58, S3 7.58 mW @50 MHz | - |
-| DRC minimal | 0 | - | - | - | - | - | - | routing: 53 violations (B1) |
+| DRC minimal | 0 | - | - | - | - | - | - | route 0; full DRC: 7 density open, 873 recommended waived; LVS not completed |
 | Step error walk/run | - | −0.42 … 0 % | - | RTL = model (bit-exact) | - | SoC = model (end to end) | gate-level SE test PASS | - |
 | False steps at rest | - | 0 /min | - | RTL = model | - | - | - | - |
 | BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model | - | SoC = model (end to end) | gate-level SE test PASS | - |
 | VAD detection ≥ 10 dB / false triggers | - | ≥ 98.5 % / 0 per 241 min | - | - | RTL = model (bit-exact): ≥ 98.5 % / 0 per 241 min (= model) | SoC = model; wake: pin 2 cycles, C handler 54 | gate-level VAD test PASS | - |
 | Model suite runtime | - | 51 s (4 procs) | 51 s | SE bench 283 s (638,500 samples) | VAD bench: 129 traces, 478 M samples, 3 shards ≈ 45 min | regress.sh ≈ 18 min; CI 7.8 min (cached) | power flow ≈ 20 min (3 parallel gate-level sims) | - |
-| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s | synth ≈ 7 min (shared CPU with sims); 50 MHz re-run ≈ 7 min | hub demo sim 438 s (50 M cycles) | synth 57 s (was ~6 min); STA 30 s | place 8 min, CTS 1 min, GRT+repair ≈ 15 min, DRT ≈ 2 h to pass 10, 20-25 min per late pass |
+| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s | synth ≈ 7 min (shared CPU with sims); 50 MHz re-run ≈ 7 min | hub demo sim 438 s (50 M cycles) | synth 57 s (was ~6 min); STA 30 s | place 7 min, CTS 2 min, GRT+repair 4 min, DRT 1 h 41 min; full DRC 101-154 min |
 | Disk used (VM `/`) | 13 GB | 14 GB | 14 GB | 14 GB | 14 GB | 13 GB | 13 GB | 15 GB |
 
 ## Session log
@@ -138,6 +125,7 @@ finishing (`./run_backend.sh --finishing`, `klayout/run_finishing.sh --gds --sea
 | 4 (2026-12-18) | 5 | Hub firmware: end to end = models, CPU asleep 99.12 %, regression + CI green |
 | 4 (cont.) | 6 | 103.7 kGE (D9 resolved), timing met at 50 MHz post-synthesis, power measured (D13 open) |
 | 5 (2026-12-18) | 7 | Corner floorplan routes globally clean; detailed routing stuck at ~50 violations in one hotspot: B1, stuck rule, no PR |
+| 5 (cont., 2026-12-19) | 7 | Padding fixed B1 (0 violations); wire-RC calibration fixed −6.6 ns → +0.28 ns post-route; DRC density (B2) and LVS (B3) open |
 
 ## Phase 2 test status
 | Check | Result |
