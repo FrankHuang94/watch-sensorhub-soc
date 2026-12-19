@@ -62,4 +62,21 @@ deferred until after layout by the owner.
    (checkConnectivity) after 4 passes; with pad 0 it re-routed 478 nets to 393
    violations. Kept in the repository because the mechanics work and a smaller
    box may suit a future, isolated hotspot. Open blocker: STATUS.md B1.
-
+8. **Calibrated wire RC for every pre-route estimate.** OpenRCX with IHP's
+   pattern rules (`ihp13/sg13cmos5l/libs.tech/librelane/IHP_rcx_patterns.rules`,
+   a link to the SG13G2 file; our 5-layer stack shares Metal1-4 with it and
+   uses TopMetal1 for under 0.3 % of wiring) measured 0.185 fF/µm and
+   3.76 Ω/µm (vias included) on the routed chip, against the 0.092 fF/µm and
+   0.52 Ω/µm Croc takes from the Metal3 LEF entry. `setDefaultParasitics` now
+   uses the measured values for placement estimates (`set_wire_rc`) and for
+   global-routing estimates (`set_layer_rc` on Metal2-4); `WSH_WIRE_RC=lef`
+   restores Croc's. Post-route sign-off uses OpenRCX directly
+   (`scripts/sta_postroute.tcl`). Alternative rejected: keep Croc's estimate
+   and fix timing after routing, which needs an ECO route on a nearly full
+   design and gave −6.6 ns to recover.
+9. **Pin-access padding.** One empty site on each side of the 58 standard-cell
+   types with four or more inputs (`wsh_apply_padding` in
+   `floorplan_util.tcl`, called by stages 02-04; `WSH_PAD_SITES`), +4.5 % cell
+   area. It removed the routing hotspot of blocker B1; alternatives were an RTL
+   change to the signal engine or an uninterrupted 6-8 h route with no
+   guarantee of zero.

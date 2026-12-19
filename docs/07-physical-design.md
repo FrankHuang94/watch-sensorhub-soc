@@ -54,7 +54,29 @@ core straps now cover the band between the banks.
 
 ## Routing
 
-{{ROUTING}}
+Routing happens in two steps. **Global routing** divides the chip into a grid of
+tiles and decides which tiles each of the ~50,000 nets passes through, without
+drawing exact wires. On the corner floorplan it found a solution with no tile
+over capacity, using 20.8 % of the available routing tracks. **Detailed routing**
+then draws every wire and via on exact tracks and repairs its own rule
+violations pass by pass: in the final run, 70,665 violations after the first
+pass, a few hundred by pass 10, and the last handful cleared in long
+"stubborn" passes of 20-25 minutes each.
+
+Getting to zero took three tries:
+
+| Run | Change | Detailed-routing result |
+|---|---|---|
+| 3 | corner floorplan, density 0.55 | 7 violations at pass 46 after 5.7 h; then the VM restarted and nothing had been saved |
+| 4 | same placement, routing in checkpointed stages, then two local repairs | stalled at ~50; every restart undid part of the cleanup |
+| 5 | **one empty site of padding beside every 4+-input cell** | **0 violations** in one 3 h 15 min run |
+
+The residual violations sat in one 25 × 70 µm patch of the signal engine, where
+about 300 configuration-register bits feed rows of 5-input AOI221 cells. The
+patch was only 44 % full, so the problem was not area but **pin access**: too many
+pins side by side for the Metal2 tracks that must reach them. Padding the 58
+multi-input cell types (14,286 instances) by one 0.42 µm site on each side cost
+4.5 % more cell area and removed the hotspot.
 
 ## Timing after routing
 
@@ -77,7 +99,30 @@ core straps now cover the band between the banks.
 
 ## What broke and how we fixed it
 
-{{BROKE}}
+- **The SRAM floorplan.** Croc's scripts place one small SRAM; ours has two
+  784 µm wide banks. Stacking them left a 47 µm channel that global routing
+  could not cross (4,736 overflowing tiles). Putting the banks in two corners
+  fixed it (ADR 0011 item 1).
+- **Losing a 5.7-hour route to a VM restart.** OpenROAD saves nothing until
+  detailed routing ends. We added checkpointed stages
+  (`04b_drt_continue.tcl`), which protect the work but converge slowly, so
+  the final route ran in one piece.
+- **A pin-access hotspot.** Three repair attempts failed (staged routing, a
+  local cell-spreading ECO that hit a router connectivity error, and a local
+  rip-up and re-route that ended at 393 violations). Under the project's
+  stuck rule we stopped and recorded blocker B1. The owner said "go with your best
+  judgement"; re-placing with padding fixed it.
+- **Timing looked met but was not.** With padding, routing closed and the
+  router's own estimate said +0.33 ns of setup slack. Extracting the real
+  wire resistance and capacitance (OpenRCX with IHP's rule file) said
+  **−6.64 ns**. Croc estimates wires from Metal3's LEF numbers: 0.092 fF/µm,
+  ignoring coupling to neighbouring wires and vias. Our extracted chip
+  averages 0.185 fF/µm and 3.76 Ω/µm. Every timing repair before routing had
+  therefore been optimizing against wires half as heavy as real ones. We
+  calibrated the estimate to the measured values (`init_tech.tcl`, ADR 0011
+  item 8; with them the estimate reproduces −6.42 ns on the old layout),
+  placed and routed again, and repair could now see the problem: −13.1 ns
+  before repair, +0.01 ns after global routing.
 
 ## Questions an engineering leader would ask
 
