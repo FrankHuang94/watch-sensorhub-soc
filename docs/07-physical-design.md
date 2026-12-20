@@ -19,7 +19,7 @@ The steps, all run with Croc's OpenROAD and KLayout scripts:
 
 | Item | Result | Evidence |
 |---|---|---|
-| Die / chip with seal ring | 1.916 mm / 2.0 × 2.0 mm, IHP SG13CMOS5L, 5 routing layers | `klayout/out/croc.sealed.gds.gz` (gzipped GDS goes to a Release) |
+| Die / chip with seal ring | 1.916 mm / 2.0 × 2.0 mm, IHP SG13CMOS5L, 5 routing layers | `klayout/out/croc.gapfilled.gds.gz` (final GDS, filled; ships as a Release asset) |
 | Core utilization (cells + SRAM) | 58.0 % | backend log, DPL-0009 |
 | Detailed-routing violations | **0** (wire 2.64 m, 429,611 vias) | `openroad/reports/04_croc_route_drc.rpt` |
 | Setup slack, 50 MHz, typical corner (OpenRCX wires) | **+0.28 ns**, TNS 0 | `scripts/sta_postroute.tcl` |
@@ -27,7 +27,7 @@ The steps, all run with Croc's OpenROAD and KLayout scripts:
 | Reset tree (recovery/removal) | +14.1 ns | same, "asynchronous" path group |
 | Slow corner (1.08 V, 125 °C cells) | −12.0 ns: about 31 MHz | `WSH_STDCELL_TT_LIB=…ss…` |
 | Routed-netlist firmware tests | helloworld, step/heart-rate, VAD: PASS | `scripts/sim_routed.sh` |
-| Full DRC | 7 density markers open; 873 recommended-rule markers waived; all else 0 | `klayout/run_drc.sh --full` |
+| Full DRC (with seal ring and fill) | **0** required-rule markers; 873 recommended-rule markers at Croc's pad ring, waived | `klayout/scripts/drc_resumable.py` |
 | LVS (core: all standard cells and wiring; pads and SRAMs as foundry IP) | **match**, 0 errors | `scripts/run_lvs.sh` |
 | Backend runtime | place 7 min, CTS 2 min, GRT + repair 4 min, detailed route 1 h 41 min | `build/logs/route6.log` |
 
@@ -52,14 +52,12 @@ top metal (reserved here for power) can pass over it.
 | 3 | Banks in the **top-left and bottom-left corners**, pins facing each other across a 678 µm logic band | 0.55 | Global routing: zero overflow, 20 % of routing resources used. Detailed routing converged (below) |
 
 **Placement density** is the target fraction of each small area that cells may
-fill. Attempt 3 is the
-textbook arrangement: macros at the edges, pins facing the middle, so every
-SRAM net has a short, unobstructed path.
+fill. Attempt 3 is the textbook arrangement: macros at the edges, pins facing
+the middle.
 
-The power grid followed the macros. Each SRAM needs two pairs of power stripes
-on the top metal, aligned to its power-pin windows (logic supply and memory
-array supply); the mirrored lower bank gets mirrored stripes, and the general
-core straps now cover the band between the banks.
+The power grid followed: each SRAM gets top-metal stripes aligned to its
+power pins (mirrored for the lower bank), and the core straps cover the band
+between the banks.
 
 ## Routing
 
@@ -68,9 +66,8 @@ tiles and decides which tiles each of the ~50,000 nets passes through, without
 drawing exact wires. On the corner floorplan it found a solution with no tile
 over capacity, using 20.8 % of the available routing tracks. **Detailed routing**
 then draws every wire and via on exact tracks and repairs its own rule
-violations pass by pass: in the final run, 70,665 violations after the first
-pass, a few hundred by pass 10, and the last handful cleared in long
-"stubborn" passes of 20-25 minutes each.
+violations pass by pass: 70,665 after the first pass of the final run, a few
+hundred by pass 10, then long passes for the last handful.
 
 Getting to zero took three tries:
 
@@ -102,10 +99,10 @@ too *fast*) passes everywhere, with the tightest at the fast corner,
 added the buffers it needed. The reset network, modelled as an ideal 2 ns tree in Phase 6, is
 now a real buffer tree with 14.1 ns of margin.
 
-Two caveats. First, **the slow corner fails**: with the 1.08 V, 125 °C
+Two caveats. **The slow corner fails**: with the 1.08 V, 125 °C
 standard-cell library the worst path misses by 12 ns, which means a worst-case
 part runs at about 31 MHz. Croc signs off at typical and fast only, our
-acceptance basis; options are below (decision D17). Second, the design-rule limits on
+acceptance basis; options are below (decision D17). The design-rule limits on
 **slew and capacitance** show 166 markers: 138 are the GPIO, UART and JTAG pads
 driving the off-chip load assumed in Croc's constraints, and about 28 are
 small internal overshoots (0.10-0.11 pF against a 0.09 pF limit, fanout up
@@ -116,27 +113,29 @@ to 21 against 16). Timing above already includes their effect.
 ### DRC
 Full DRC is IHP's KLayout rule deck with every table on, including the
 "recommended" rules, which carry an R suffix and are advice rather than
-requirements. It ran on the sealed layout (101 min, 3 jobs), on the layout
-with metal fill (154 min, 2 jobs), and density-only on the final layout with
-metal and active fill. **Fill** is dummy metal and active shapes added to
-empty areas, so that chemical-mechanical polishing (CMP) sees an even surface;
-density rules check that the fill achieved this.
+requirements. **Fill** is dummy metal and active shapes added to empty areas,
+so that chemical-mechanical polishing (CMP) sees an even surface; density rules
+check that the fill achieved this. The final run checks the finished GDS (seal
+ring, IHP's metal and active fill, our gap fill), one table at a time
+with `klayout/scripts/drc_resumable.py` (7 h 8 min; gate-poly fill alone 3.2 h): two tables in
+parallel exceed this VM's 15 GB, and a VM restart only costs the table in progress.
 
 | Rules | Markers | Status |
 |---|---|---|
-| Everything not listed below (metal, via, poly, active, well, antenna, latch-up, seal ring, angles) | 0 | clean |
+| Everything not listed below (metal, via, poly, active, well, fill shapes, density, antenna, latch-up, seal ring, angles, grid) | 0 | clean |
 | `Pad.fR_M2/M3/M4/TM1` (recommended metal exit length at pads) | 797 | waived: Croc's unchanged pad ring and IO cells; recommended rule |
 | `Pad.dR`, `Pad.d1R` (recommended pad-to-seal and pad-to-active space) | 76 | waived: same pad ring; IHP notes the distance depends on the bonding method |
-| `M1.j`, `M2.j`, `AFil.g` (minimum global density) | 3 → 0 | fixed by metal fill and active fill |
-| `M1Fil.h`-`M4Fil.h` (Metal1-4 plus fill ≥ 25 % in any 800 µm window) | 7 | **open** |
 
-The open markers sit over the right-hand logic column. There the measured coverage is
-22.8-25.9 %, against 42-57 % in the SRAM corner. The window is so densely routed that IHP's filler,
-whose smallest shape is a 1 µm square, finds almost no legal spot. Closing it
-needs either smaller fill shapes, OpenROAD's own fill inserted before the last
-routing pass, or a lower placement density in that column (decision D18).
-Two of IHP's fill-check tables (`activfiller`, `gatpolyfiller`) were killed for
-lack of memory on this 15 GB VM and have not been run.
+Density took two fixes. IHP's filler alone left the logic column at
+22.8-25.9 % metal per 800 µm window against a 25 % minimum: its smallest
+shape is a 1 µm square on a fixed grid, and the dense wiring leaves few
+legal spots. Our gap fill (`klayout/scripts/gap_fill.py`, ADR 0011 item 11)
+fills the remaining legal space with pieces of 1-5 µm, but only up to 38 %
+per tile, because the rules also set maxima (75 % per window, 60 % overall).
+Result: every window at 31-58 % on Metal1-4. Its first version put about
+3,300 fill-shape markers of its own into the full DRC (angled and off-grid
+corners), so `klayout/scripts/fill_check.py` now re-checks those rules in
+5 minutes before the 4-hour deck.
 
 ### LVS
 IHP's KLayout LVS deck extracts every transistor and wire from the GDS and
@@ -190,33 +189,28 @@ them and the column on the right.*
   could not cross (4,736 overflowing tiles). Putting the banks in two corners
   fixed it (ADR 0011 item 1).
 - **Losing a 5.7-hour route to a VM restart.** OpenROAD saves nothing until
-  detailed routing ends. We added checkpointed stages
-  (`04b_drt_continue.tcl`), which protect the work but converge slowly, so
-  the final route ran in one piece.
+  detailed routing ends. Checkpointed stages (`04b_drt_continue.tcl`) protect
+  the work but converge slowly, so the final route ran in one piece.
 - **A pin-access hotspot.** Three repair attempts failed (staged routing, a
   local cell-spreading ECO that hit a router connectivity error, and a local
-  rip-up and re-route that ended at 393 violations). Under the project's
-  stuck rule we stopped and recorded blocker B1. The owner said "go with your best
-  judgement"; re-placing with padding fixed it.
+  rip-up and re-route that ended at 393 violations), so we recorded blocker B1
+  under the stuck rule. Re-placing with padding fixed it.
 - **Timing looked met but was not.** With padding, routing closed and the
   router's own estimate said +0.33 ns of setup slack. Extracting the real
   wire resistance and capacitance (OpenRCX with IHP's rule file) said
-  **−6.64 ns**. Croc estimates wires from Metal3's LEF numbers: 0.092 fF/µm,
-  ignoring coupling to neighbouring wires and vias. Our extracted chip
-  averages 0.185 fF/µm and 3.76 Ω/µm. Every timing repair before routing had
-  therefore been optimizing against wires half as heavy as real ones. We
-  calibrated the estimate to the measured values (`init_tech.tcl`, ADR 0011
-  item 8; with them the estimate reproduces −6.42 ns on the old layout),
-  placed and routed again, and repair could now see the problem: −13.1 ns
+  **−6.64 ns**. Croc estimates wires from Metal3's LEF numbers (0.092 fF/µm);
+  our extracted chip averages 0.185 fF/µm and 3.76 Ω/µm, so every pre-route
+  repair had optimized against wires half as heavy as real ones. We calibrated the estimate to the measured values
+  (`init_tech.tcl`, ADR 0011 item 8) and placed and routed again: −13.1 ns
   before repair, +0.01 ns after global routing.
 
 ## Questions an engineering leader would ask
 
 **Is the chip ready to tape out?** Not yet, though it is close.
-Routing is clean, timing meets 50 MHz at the typical and fast corners, and the
-routed netlist runs our firmware. Four gaps remain: metal density in one
-region (7 markers), whole-chip LVS, the slow corner (about 31 MHz worst case)
-and power (D13: clock gating is still to do).
+Routing, DRC and LVS are clean, timing meets 50 MHz at the typical and fast
+corners, and the routed netlist runs our firmware. Two gaps remain: the slow
+corner (about 31 MHz worst case) and power (D13: clock gating is still to
+do). LVS also treats the SRAMs and pads as trusted foundry cells.
 
 **Why did routing take three tries and a day?** Detailed routing on 4 vCPUs takes
 hours, and the VM restarted twice. The real cause was a pin-access hotspot
