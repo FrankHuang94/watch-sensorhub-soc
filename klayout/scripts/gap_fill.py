@@ -76,11 +76,20 @@ for name, ln in LAYERS:
                     x0, y0 = tx + i * step, ty + j * step
                     grid.insert(db.Box(x0, y0, x0 + um(PIECE), y0 + um(PIECE)))
             fill = (allowed & grid).sized(-um(HALF_WIDTH)).sized(um(HALF_WIDTH)) & allowed
-            for _ in range(3):
+            # Width/space clean-up. Error markers are replaced by their bounding boxes
+            # so the cut-outs stay Manhattan (an edge-pair polygon between two corners
+            # is a quadrilateral with 45-degree-ish edges, which the deck flags).
+            for _ in range(4):
                 bad = fill.width_check(um(1.0)).polygons() + fill.space_check(um(SPACE)).polygons()
                 if bad.is_empty():
                     break
+                bad = db.Region([p.bbox() for p in bad.each()])
                 fill = (fill - bad.sized(um(SPACE))).sized(-um(HALF_WIDTH)).sized(um(HALF_WIDTH))
+            # Keep only Manhattan pieces that pass both checks on their own.
+            fill = fill.rectilinear()
+            bad = fill.width_check(um(1.0)).polygons() + fill.space_check(um(SPACE)).polygons()
+            if not bad.is_empty():
+                fill = fill.not_interacting(bad.sized(1))
             # Add only what the tile needs to reach TARGET coverage, taking every
             # k-th piece so the added fill is spread evenly across the tile.
             have = (used & db.Region(tile)).area() / tile.area()
