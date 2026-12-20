@@ -97,6 +97,7 @@ if [[ $GL == 1 ]]; then
   soc_test gl_periph   test/test_wsh_periph "$OK"
   soc_test gl_se       test/test_wsh_se     "$OK"
   soc_test gl_vad      test/test_wsh_vad    "$OK"
+  soc_test gl_watchdog test/test_wsh_wdt    "SUCCESS (after a watchdog reset"
   SIM=$SIM_RTL
 fi
 

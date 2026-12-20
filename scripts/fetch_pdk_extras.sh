@@ -21,7 +21,7 @@ fi
 mkdir -p "$OUT"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-curl --fail --location --silent --show-error --max-time 300 "$URL" --output "$tmp/ez.zip"
+curl --fail --location --silent --show-error --connect-timeout 30 --max-time 300 --retry 5 --retry-delay 20 --retry-all-errors "$URL" --output "$tmp/ez.zip"
 echo "$SHA  $tmp/ez.zip" | sha256sum --check --quiet
 python3 -I - "$tmp/ez.zip" "$OUT" <<'PY'
 import sys, zipfile

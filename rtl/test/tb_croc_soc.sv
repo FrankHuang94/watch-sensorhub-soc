@@ -266,7 +266,33 @@ module tb_croc_soc #(
   // (the CLINT software interrupt the JTAG host would raise) and reads
   // CORESTATUS directly; it reports in the JTAG host's words so every test
   // runner (scripts/regress.sh, Croc's .github/scripts/run_tests.sh) works.
-  `ifndef TARGET_NETLIST_YOSYS
+  // The synthesized netlist keeps this hierarchy (yosys/out/netlist_debug.v), with
+  // CORESTATUS split into one wire per bit; the flattened routed netlist does not,
+  // so the test is not run there.
+  `ifndef TARGET_NETLIST_ROUTED
+  logic [31:0] wsh_core_status;
+  `ifdef TARGET_NETLIST_YOSYS
+  assign wsh_core_status = {
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_31_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_30_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_29_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_28_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_27_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_26_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_25_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_24_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_23_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_22_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_21_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_20_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_19_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_18_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_17_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_16_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_15_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_14_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_13_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_12_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_11_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_10_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_9_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_8_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_7_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_6_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_5_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_4_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_3_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_2_,
+      i_croc_soc.i_croc.i_soc_ctrl.core_status_q_1_, i_croc_soc.i_croc.i_soc_ctrl.core_status_q_0_
+  };
+  `else
+  assign wsh_core_status = i_croc_soc.i_croc.i_soc_ctrl.core_status_q;
+  `endif
   initial begin
     @(posedge i_croc_soc.wdt_rst_q);
     $display("@%t | [TB] watchdog bite: SoC reset", $time);
@@ -275,13 +301,13 @@ module tb_croc_soc #(
     force i_croc_soc.i_croc.clint_software_irq = 1'b1;
     repeat (20) @(posedge sys_clk);
     release i_croc_soc.i_croc.clint_software_irq;
-    wait (i_croc_soc.i_croc.i_soc_ctrl.core_status_q[0]);
-    if (i_croc_soc.i_croc.i_soc_ctrl.core_status_q[31:1] == 0)
+    wait (wsh_core_status[0]);
+    if (wsh_core_status[31:1] == 0)
       $display("@%t | [JTAG] Simulation finished: SUCCESS (after a watchdog reset; CORESTATUS read by the testbench)",
                $time);
     else
       $display("@%t | [JTAG] Simulation finished: FAIL (return code 0x%0h, after a watchdog reset)", $time,
-               i_croc_soc.i_croc.i_soc_ctrl.core_status_q[31:1]);
+               wsh_core_status[31:1]);
     repeat (50) @(posedge sys_clk);
     $finish();
   end
