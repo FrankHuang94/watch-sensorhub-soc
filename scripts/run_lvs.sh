@@ -11,8 +11,18 @@
 # Two workarounds for KLayout's SPICE reader, applied to local copies in build/lvs/inc:
 #   - it ends an .INCLUDE path at the first '-', so includes are short relative names;
 #   - the IO CDL writes poly resistors as "$[res_rppd]"; the deck expects "rppd".
+# IHP's deck is copied to build/lvs/deck and patched (scripts/lvs_deck.patch):
+#   - the RF-MOS model mapping skips no-op writes and its Netlist#purge when no RF
+#     device exists (that purge alone ran > 4 h on this chip);
+#   - WSH_LVS_FLATTEN / WSH_LVS_DROP / WSH_LVS_BLACKBOX (comma-separated) flatten
+#     cells, drop cell instances from both netlists, or black-box cells.
+# Scope (ADR 0011 item 10): the pad ring (IO pads, IO fillers/corners, bond pads) and the
+# SRAM macros are foundry IP whose layout pins carry no labels this deck reads; their
+# instances are dropped on both sides, so LVS checks every standard cell and every wire
+# between them. The 4-bit flip-flops are double-height cells whose rails and wells only
+# join in the parent, so they are flattened.
 # Usage: scripts/run_lvs.sh [--mode deep|flat]   (default deep). Results: build/lvs/run/.
-# Runtime ≈ 1-2 h on 4 vCPUs. Exit status is the runner's.
+# Runtime ≈ 15 min on 4 vCPUs, ≈ 3 GB. Exit status is the runner's.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 MODE=deep
@@ -35,7 +45,14 @@ python3 scripts/verilog2spice.py openroad/out/croc_lvs.v "$OUT/croc_chip.cdl" --
     --tie VNW=VDD --tie VPW=VSS > "$OUT/verilog2spice.log"
 sed -i -E 's#^\.INCLUDE .*/([^/]+\.cdl)$#.INCLUDE inc/\1#' "$OUT/croc_chip.cdl"
 
+rm -rf "$OUT/deck"
+cp -rL ihp13/sg13cmos5l/libs.tech/klayout/tech/lvs "$OUT/deck"
+(cd "$OUT/deck" && patch -s -p1 < ../../../scripts/lvs_deck.patch)
+
 rm -rf "$OUT/run"; mkdir -p "$OUT/run"
-python3 ihp13/sg13cmos5l/libs.tech/klayout/tech/lvs/run_lvs.py \
+WSH_LVS_FLATTEN="${WSH_LVS_FLATTEN-DFFRQ4X*}" \
+WSH_LVS_DROP="${WSH_LVS_DROP-^sg13cmos5l_iopad,^sg13cmos5l_filler,^sg13cmos5l_corner,^bondpad,^RM_IHPSG13_}" \
+python3 "$OUT/deck/run_lvs.py" \
     --layout=klayout/out/croc.gds.gz --netlist="$OUT/croc_chip.cdl" \
-    --topcell=croc_chip --run_dir="$OUT/run" --run_mode="$MODE"
+    --topcell=croc_chip --run_dir="$OUT/run" --run_mode="$MODE" \
+    --purge --ignore_top_ports_mismatch
