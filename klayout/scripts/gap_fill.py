@@ -52,6 +52,7 @@ bbox = inside.bbox()
 step = um(PIECE + SPACE)
 TILE_STEPS = 74                     # tiles of 74 grid steps (~401 um), edges on gutters
 HALO = um(2.0)
+GRID = um(0.005)                   # IHP drawing grid
 
 fill_cell = ly.create_cell("wsh_gapfill")
 top.insert(db.CellInstArray(fill_cell.cell_index(), db.Trans()))
@@ -69,6 +70,10 @@ for name, ln in LAYERS:
             used = (region(ln, 0, win) + region(ln, 2, win) + region(ln, FILL_DT, win)).merged()
             excl = (used.sized(um(SPACE)) + region(ln, NOFILL_DT, win) + region(ln, SLIT_DT, win)
                     + region(160, 0, win))
+            # Grow the keep-out by one grid step and snap it to the 5 nm drawing grid:
+            # some routing/pin shapes sit off-grid, and every fill vertex must be on it
+            # (3.1 MxFil_Offgrid). Snapping moves an edge <= 2.5 nm, so 0.42 um holds.
+            excl = excl.sized(GRID).snapped(GRID, GRID)
             allowed = (inside & db.Region(tile)) - excl
             grid = db.Region()
             for i in range(TILE_STEPS):
@@ -83,10 +88,14 @@ for name, ln in LAYERS:
                 bad = fill.width_check(um(1.0)).polygons() + fill.space_check(um(SPACE)).polygons()
                 if bad.is_empty():
                     break
+                # (check edges end at computed, possibly off-grid points: snap the cut too)
                 bad = db.Region([p.bbox() for p in bad.each()])
-                fill = (fill - bad.sized(um(SPACE))).sized(-um(HALF_WIDTH)).sized(um(HALF_WIDTH))
+                cut = bad.sized(um(SPACE) + GRID).snapped(GRID, GRID)
+                fill = (fill - cut).sized(-um(HALF_WIDTH)).sized(um(HALF_WIDTH))
             # Keep only Manhattan pieces that pass both checks on their own.
             fill = fill.rectilinear()
+            fill = db.Region([p for p in fill.each()
+                              if all(q.x % GRID == 0 and q.y % GRID == 0 for q in p.each_point_hull())])
             bad = fill.width_check(um(1.0)).polygons() + fill.space_check(um(SPACE)).polygons()
             if not bad.is_empty():
                 fill = fill.not_interacting(bad.sized(1))
