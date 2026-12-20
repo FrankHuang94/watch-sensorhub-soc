@@ -101,3 +101,11 @@ deferred until after layout by the owner.
     hold. Result: every 800 µm window at 31-58 %. Alternatives rejected: lower
     placement density (re-layout, 2.5 h, and fewer cells per window does not add
     metal) and OpenROAD `density_fill` (also grid-based).
+    Every piece must also pass the fill-shape rules on its own: Manhattan edges only,
+    all corners on the 5 nm drawing grid (`3.1 Offgrid`), width 1-5 µm (`MxFil.a1/a2`),
+    0.42 µm to other fill (`MxFil.b`) and to wiring (`MxFil.c`). The first version
+    failed these with about 3,300 markers, because its clean-up cut around check
+    markers whose edges are angled and end between grid points. The cut-outs are now
+    bounding boxes snapped to the grid, and any piece still off-grid or non-Manhattan
+    is dropped. `klayout/scripts/fill_check.py` re-runs these rules in about 5 minutes,
+    before the 4-hour deck.
