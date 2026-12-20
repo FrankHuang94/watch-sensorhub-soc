@@ -80,12 +80,24 @@ deferred until after layout by the owner.
    area. It removed the routing hotspot of blocker B1; alternatives were an RTL
    change to the signal engine or an uninterrupted 6-8 h route with no
    guarantee of zero.
-10. **Sign-off status and waivers.** DRC runs IHP's full deck, recommended
-    rules included. The 873 `Pad.fR_*`, `Pad.dR` and `Pad.d1R` markers are
-    recommended rules at Croc's unchanged pad ring and are waived. The 7 `MxFil.h`
-    density markers over the logic column are open (STATUS B2). LVS uses IHP's
-    deck through `scripts/run_lvs.sh`, which works around two KLayout reader
-    problems (include paths with '-', the IO CDL's `$[res_rppd]` resistor syntax).
-    The whole-chip run has not finished on this VM (STATUS B3). `run_finishing.sh` defaults `PDK_ROOT`/`PDK`
-    for the PDK filler, and `run_drc.sh` takes `DRC_GDS`/`DRC_RUN_DIR` to check
-    the filled layout.
+10. **Sign-off: DRC waivers and LVS scope.** DRC runs IHP's full deck, recommended
+    rules included; the `Pad.fR_*`, `Pad.dR`, `Pad.d1R` markers are recommended rules
+    at Croc's unchanged pad ring and are waived. LVS uses a patched copy of IHP's deck
+    (`scripts/lvs_deck.patch`, applied by `scripts/run_lvs.sh` to `build/lvs/deck`;
+    the vendored PDK is untouched): the RF-MOS mapping skips its `Netlist#purge` when
+    no RF device exists (> 4 h otherwise), and three switches flatten, drop or
+    black-box cells. Scope: pad-ring cells and SRAM macros are dropped on both sides
+    (foundry IP; their layout pins carry no labels the deck reads), the double-height
+    `DFFRQ4X*` cells are flattened. Result: match, 0 errors. Alternative rejected:
+    labelling the macro pins from LEF in a GDS copy (more code, and the foundry
+    already verifies those cells). `run_finishing.sh` defaults `PDK_ROOT`/`PDK` for
+    the PDK filler, and `run_drc.sh` takes `DRC_GDS`/`DRC_RUN_DIR`.
+11. **Gap fill for Metal1-4 density.** IHP's filler places fixed 1 µm squares on a
+    grid, which left the logic column at 22.8-25.9 % metal coverage against the 25 %
+    `MxFil.h` minimum. `klayout/scripts/gap_fill.py` (`run_finishing.sh --gap-fill`)
+    fills the space the PDK macro also allows (same exclusions, 0.42 µm from metal)
+    with shapes cut to ≤ 5 µm (slit rule) and opened to ≥ 1 µm (`MxFil.a1`), only
+    until each ~401 µm tile reaches 38 %, so the 60 % global and 75 % window maxima
+    hold. Result: every 800 µm window at 31-58 %. Alternatives rejected: lower
+    placement density (re-layout, 2.5 h, and fewer cells per window does not add
+    metal) and OpenROAD `density_fill` (also grid-based).

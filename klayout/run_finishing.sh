@@ -56,6 +56,8 @@ Options:
     --fill-metal        Add metal filling to sealed GDS
     --fill-activ        Add activ filling to metal-filled GDS (takes a long time)
     --fill              Add metal and activ filling to sealed GDS (takes a long time)
+    --gap-fill          WSH-1: add Metal1-4 fill where IHP's grid filler leaves windows
+                        under 25 % (scripts/gap_fill.py; out/croc.gapfilled.gds.gz)
 
 Examples:
     # Convert DEF to GDS
@@ -212,6 +214,12 @@ fill_metal() {
 }
 
 
+gap_fill() {
+    run_cmd "echo [INFO][KLayout] Gap-filling Metal1-4 (WSH-1, STATUS B2)"
+    run_cmd "python3 scripts/gap_fill.py out/${PROJ_NAME}.filled.gds.gz out/${PROJ_NAME}.gapfilled.gds.gz"
+}
+
+
 fill_activ() {
     run_cmd "echo [INFO][KLayout] Filling active layers"
     fill_flags="-rd no_metal"
@@ -272,6 +280,10 @@ while [[ $# -gt 0 ]]; do
         --fill)
             fill_metal
             fill_activ
+            shift
+            ;;
+        --gap-fill)
+            gap_fill
             shift
             ;;
         # Error handling

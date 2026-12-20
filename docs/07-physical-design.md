@@ -28,7 +28,7 @@ The steps, all run with Croc's OpenROAD and KLayout scripts:
 | Slow corner (1.08 V, 125 °C cells) | −12.0 ns: about 31 MHz | `WSH_STDCELL_TT_LIB=…ss…` |
 | Routed-netlist firmware tests | helloworld, step/heart-rate, VAD: PASS | `scripts/sim_routed.sh` |
 | Full DRC | 7 density markers open; 873 recommended-rule markers waived; all else 0 | `klayout/run_drc.sh --full` |
-| LVS | not completed (4 h limit); substitute checks pass | `scripts/run_lvs.sh` |
+| LVS (core: all standard cells and wiring; pads and SRAMs as foundry IP) | **match**, 0 errors | `scripts/run_lvs.sh` |
 | Backend runtime | place 7 min, CTS 2 min, GRT + repair 4 min, detailed route 1 h 41 min | `build/logs/route6.log` |
 
 ## Floorplan: where do two big SRAMs go?
@@ -139,20 +139,24 @@ Two of IHP's fill-check tables (`activfiller`, `gatpolyfiller`) were killed for
 lack of memory on this 15 GB VM and have not been run.
 
 ### LVS
-IHP ships a KLayout LVS deck for this process, and `scripts/run_lvs.sh`
-now prepares everything it needs: the schematic is our routed netlist turned
-into SPICE (`scripts/verilog2spice.py`) with the standard-cell, SRAM and IO
-cell netlists. Two problems in KLayout's netlist reader needed
-workarounds: it cuts an include path at the first '-', and it cannot read the
-IO library's resistor syntax. The whole-chip run then extracted the layout in
-6 minutes but did not finish comparing within its 4-hour limit; it never
-left the deck's per-transistor model-mapping step (about a million
-transistors). **LVS is therefore not done.** Substitute checks: the router
-reports 0 open or shorted nets, antenna repair ends with 0 violations, and the
-GDS is written from the same database as the netlist we simulated, which runs
-firmware correctly. Next step: run `scripts/run_lvs.sh` on a larger machine, or
-skip the RF-transistor mapping, which a digital chip does not need
-(decision D19).
+IHP's KLayout LVS deck extracts every transistor and wire from the GDS and
+compares the result with our routed netlist, converted to SPICE with each cell's
+transistor netlist (`scripts/run_lvs.sh`). Getting a verdict took four fixes:
+- **Reader:** two workarounds in KLayout's netlist reader (include paths cut at a
+  '-', the IO library's resistor syntax).
+- **Speed:** the deck's RF-transistor step spent over 4 h in a netlist clean-up that
+  has nothing to do on an all-digital chip; a small patch to a copy of the deck
+  (`scripts/lvs_deck.patch`) skips it and the run takes 12 minutes.
+- **Scope:** the pad ring and the two SRAMs are foundry cells whose layout pins
+  carry no names this deck reads, so their instances are left out on both
+  sides. LVS therefore checks every standard cell and every wire between
+  them, up to the SRAM and pad pins.
+- **4-bit flip-flops:** these are double-height cells whose power rails and wells
+  only join in their parent, so they are compared flattened.
+
+**Result: "Netlists match"**: 171,184 transistors, 44,869 cell instances and
+140,402 nets, 0 errors. 300 nets match with an ambiguity warning; they are nets
+whose other end was a dropped SRAM or pad pin.
 
 ### Simulating the routed netlist
 Verilator simulated the routed netlist (`openroad/out/croc.v`, pads
