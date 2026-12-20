@@ -99,7 +99,9 @@ source src/padring.tcl
 ##########################################################################
 # RAM sizes
 ##########################################################################
-set RamMaster512x32   [[ord::get_db] findMaster "RM_IHPSG13_1P_512x32_c2_bm_bist"]
+# WSH-1: the macro type comes from src/instances.tcl (RM_IHPSG13_1P_1024x64: 784.48 x 336.46 um)
+source src/instances.tcl
+set RamMaster512x32   [[ord::get_db] findMaster $SramMaster]
 set RamSize512x32_W   [ord::dbu_to_microns [$RamMaster512x32 getWidth]]
 set RamSize512x32_H   [ord::dbu_to_microns [$RamMaster512x32 getHeight]]
 
@@ -148,6 +150,12 @@ set sramHaloY          1.5
 
 utl::report "Place Macros"
 
+# WSH-1 (ADR 0011): two 784 um wide macros do not fit side by side in the 1394 um core, so
+# they sit in the top-left and bottom-left corners: bank0 as in Croc (pins facing down), bank1
+# mirrored at the bottom (MX, pins facing up). Both pin rows face the open logic band between the
+# banks, which also opens to the logic column on the right, so no SRAM net has to cross a macro.
+# (A first version stacked the banks with a 47 um pin channel between them; the channel only
+# opened to the right, and the router had to cross the lower bank to reach logic below it.)
 # Bank0: top-left, pins facing down
 set bank0X $floor_leftX
 # tapcell removes the rows above a macro when fewer than 6 rows remain between macro and core
@@ -156,15 +164,16 @@ set bank0X $floor_leftX
 set bankY [expr $core_topY - 6 * $siteHeight - $RamSize512x32_H]
 placeInstance $bank0_sram0 $bank0X $bankY R0
 
-# Bank1: top-right, pins facing down
-set bank1X [expr $floor_rightX - $RamSize512x32_W]
-placeInstance $bank1_sram0 $bank1X $bankY R0
+# Bank1: bottom-left, mirrored (pins facing up), 6 rows above the core edge like bank0
+set bank1X $bank0X
+set bank1Y [expr $core_bottomY + 6 * $siteHeight]
+placeInstance $bank1_sram0 $bank1X $bank1Y MX
 
 utl::report "SRAM macro box: width ${RamSize512x32_W} height ${RamSize512x32_H}"
 utl::report "SRAM bank0 bbox: ($bank0X, $bankY) - ([expr {$bank0X + $RamSize512x32_W}], [expr {$bankY + $RamSize512x32_H}]) R0"
-utl::report "SRAM bank1 bbox: ($bank1X, $bankY) - ([expr {$bank1X + $RamSize512x32_W}], [expr {$bankY + $RamSize512x32_H}]) R0"
-utl::report "SRAM horizontal gaps to core boundary: left [expr {$bank0X - $core_leftX}] between [expr {$bank1X - ($bank0X + $RamSize512x32_W)}] right [expr {$core_rightX - ($bank1X + $RamSize512x32_W)}]"
-utl::report "SRAM vertical gap to core boundary: top [expr {$core_topY - ($bankY + $RamSize512x32_H)}]"
+utl::report "SRAM bank1 bbox: ($bank1X, $bank1Y) - ([expr {$bank1X + $RamSize512x32_W}], [expr {$bank1Y + $RamSize512x32_H}]) MX"
+utl::report "SRAM logic band between the banks: [expr {$bankY - ($bank1Y + $RamSize512x32_H)}] um; logic column right of the SRAMs: [expr {$core_rightX - ($bank0X + $RamSize512x32_W)}] um"
+utl::report "SRAM vertical gap to core boundary: top [expr {$core_topY - ($bankY + $RamSize512x32_H)}] bottom [expr {$bank1Y - $core_bottomY}]"
 utl::report "SRAM row-cut halo: x $sramHaloX y $sramHaloY"
 
 # defined in init_tech.tcl

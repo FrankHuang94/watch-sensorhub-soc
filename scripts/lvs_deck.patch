@@ -1,0 +1,137 @@
+--- a/rule_decks/rfmos_model_mapping.lvs	2026-12-20 01:39:44.271003149 +0000
++++ b/rule_decks/rfmos_model_mapping.lvs	2026-12-19 23:58:09.196613531 +0000
+@@ -47,6 +47,7 @@
+   logger.info("[#{label}] Apply RF MOS model mapping and rfmode parameter.")
+ 
+   class_index = build_device_class_index.call(target_netlist)
++  logger.info("[#{label}] WSH: class index built (#{class_index.size} classes)")
+ 
+   # Lookup base classes from the index first, then from netlist DB, and create only when missing.
+   find_or_create_base_class = lambda do |base_name|
+@@ -64,12 +65,17 @@
+     device_class
+   end
+ 
++  wsh_n = 0
++  wsh_migrated = 0
+   target_netlist.each_circuit do |circuit|
++    wsh_n += 1
++    logger.info("[#{label}] WSH: circuit #{wsh_n} #{circuit.name}") if wsh_n % 50 == 0
+     devices_to_remove = []
+     devices_to_process = []
+ 
+     # Snapshot first so newly created migrated devices are not revisited in the same pass.
+     circuit.each_device { |device| devices_to_process << device }
++    logger.info("[#{label}] RF mapping: circuit #{circuit.name} has #{devices_to_process.size} devices") if devices_to_process.size > 10000
+     devices_to_process.each do |device|
+       source_class = device.device_class
+       source_model = source_class.name.to_s.downcase
+@@ -82,7 +88,10 @@
+           source_rfmode_param_id = source_class.parameter_id('rfmode')
+           source_rfmode = device.parameter(source_rfmode_param_id) unless source_rfmode_param_id.nil?
+         end
+-        device.set_parameter('rfmode', RFMODE_TO_BINARY.call(source_rfmode) || 0)
++        # WSH-1 patch: the new rfmode parameter defaults to 0, so only write it when
++        # the value differs (a per-device write took hours on a 1M-device top cell).
++        want = RFMODE_TO_BINARY.call(source_rfmode) || 0
++        device.set_parameter('rfmode', want) if want != 0
+         next
+       end
+ 
+@@ -111,13 +120,20 @@
+ 
+       migrated.set_parameter('rfmode', 1)
+       devices_to_remove << device
++      wsh_migrated += 1
+     end
+ 
+     devices_to_remove.each { |device| circuit.remove_device(device) }
+   end
+ 
+-  target_netlist.purge_devices
+-  target_netlist.purge
++  # WSH-1 patch: purge only when RF devices were migrated. Netlist#purge took hours
++  # on the whole-chip netlist and has nothing to do for an all-digital design.
++  logger.info("[#{label}] WSH: #{wsh_migrated} RF devices migrated")
++  if wsh_migrated > 0
++    target_netlist.purge_devices
++    target_netlist.purge
++  end
++  logger.info("[#{label}] WSH: RF mapping done")
+ end
+ 
+ # Apply mapping on layout side before align/compare.
+--- a/run_lvs.py	2026-12-20 01:39:44.271663245 +0000
++++ b/run_lvs.py	2026-12-20 01:07:00.038510045 +0000
+@@ -499,6 +499,13 @@
+         "ignore_top_ports_mismatch": "true" if args.ignore_top_ports_mismatch else "false",
+         "implicit_nets": f'"{args.implicit_nets}"' if args.implicit_nets else '""',
+     }
++    # WSH-1 patch: hard macros to black-box, from the environment
++    if os.environ.get("WSH_LVS_BLACKBOX"):
++        switches["blackbox"] = os.environ["WSH_LVS_BLACKBOX"]
++    if os.environ.get("WSH_LVS_DROP"):
++        switches["drop"] = os.environ["WSH_LVS_DROP"]
++    if os.environ.get("WSH_LVS_FLATTEN"):
++        switches["flatten"] = os.environ["WSH_LVS_FLATTEN"]
+ 
+     return switches
+ 
+--- a/sg13cmos5l.lvs	2026-12-20 01:39:44.271767208 +0000
++++ b/sg13cmos5l.lvs	2026-12-20 01:56:19.380609935 +0000
+@@ -547,6 +547,55 @@
+ 
+   # === Aligns the extracted netlist vs. the schematic ===
+   logger.info('Starting SG13CMOS5L LVS Alignment')
++  # WSH-1 patch: black-box hard macros named in $blackbox (comma-separated globs):
++  # their pins and connections are compared, their insides are not.
++  # WSH-1 patch: flatten cells named in $flatten (comma-separated globs), e.g.
++  # double-height cells whose rails and wells only join in the parent.
++  if $flatten && !$flatten.to_s.empty?
++    $flatten.to_s.split(',').each do |pat|
++      logger.info("WSH: flatten_circuit #{pat}")
++      [netlist, schematic].each do |nl|
++        [pat, pat.upcase].uniq.each { |p| nl.flatten_circuit(p) }
++      end
++    end
++  end
++  # WSH-1 patch: drop instances of cells matching $drop (comma-separated regexps,
++  # case-insensitive) from both netlists, e.g. the foundry pad ring, whose layout
++  # cells carry no pin labels. Scope then = core cells, macros and their wiring.
++  if $drop && !$drop.to_s.empty?
++    pats = $drop.to_s.split(',').map { |p| Regexp.new(p, Regexp::IGNORECASE) }
++    [netlist, schematic].each do |nl|
++      removed = 0
++      nl.each_circuit do |c|
++        gone = []
++        c.each_subcircuit { |sc| gone << sc if sc.circuit_ref && pats.any? { |r| sc.circuit_ref.name =~ r } }
++        gone.each { |sc| c.remove_subcircuit(sc) }
++        removed += gone.size
++      end
++      logger.info("WSH: dropped #{removed} instances matching #{$drop}")
++      # remove circuits no longer reachable from the top (the dropped cells' insides)
++      tname = $topcell.to_s
++      top = nl.circuit_by_name(tname) || nl.circuit_by_name(tname.upcase) || nl.top_circuit
++      keep = {}
++      stack = [top].compact
++      until stack.empty?
++        c = stack.pop
++        next if keep[c.name]
++        keep[c.name] = true
++        c.each_subcircuit { |sc| stack << sc.circuit_ref if sc.circuit_ref }
++      end
++      unused = []
++      nl.each_circuit { |c| unused << c unless keep[c.name] }
++      unused.each { |c| nl.remove(c) }
++      logger.info("WSH: removed #{unused.size} circuits unreachable from #{top ? top.name : '?'}")
++    end
++  end
++  if $blackbox && !$blackbox.to_s.empty?
++    $blackbox.to_s.split(',').each do |pat|
++      logger.info("WSH: blank_circuit #{pat}")
++      blank_circuit(pat)
++    end
++  end
+   align
+ 
+   # Counted after align because align is the step that can empty the netlist. The

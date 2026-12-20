@@ -121,6 +121,75 @@ module tb_croc_soc #(
   //  DUT   //
   ////////////
 
+  `ifdef TARGET_NETLIST_ROUTED
+  // WSH-1 Phase 7: the routed chip (openroad/out/croc.v, pads included), driven
+  // through its pins. The testbench drives only the pins the device models feed
+  // (SPI MISO gpio22, I2S SD gpio27) and reads every other pad as an output.
+  // The simulation ignores timing: it checks the routed netlist's logic (every
+  // buffer, hold and clock-tree cell layout added), not its delays.
+  wire [GpioCount-1:0] gpio_pad;
+  localparam logic [GpioCount-1:0] TbDrives = (GpioCount'(1) << 22) | (GpioCount'(1) << 27);
+  for (genvar i = 0; i < GpioCount; i++) begin : gen_pad
+    assign gpio_pad[i] = TbDrives[i] ? gpio_in[i] : 1'bz;
+    assign gpio_out[i] = gpio_pad[i];
+  end
+  assign gpio_out_en = ~TbDrives;
+  int unsigned hb_tck, hb_tdo, hb_clk;
+  always @(posedge jtag_tck) hb_tck++;
+  always @(jtag_tdo) hb_tdo++;
+  always @(posedge sys_clk) hb_clk++;
+  initial if ($test$plusargs("heartbeat")) forever begin
+    #100us;
+    $display("@%t | [TB] heartbeat: sys_clk %0d, tck %0d, tdo changes %0d, rst_n %b trst %b tms %b",
+             $time, hb_clk, hb_tck, hb_tdo, rst_n, jtag_trst_n, jtag_tms);
+  end
+  croc_chip i_croc_chip (
+    .clk_i         ( sys_clk     ),
+    .rst_ni        ( rst_n       ),
+    .ref_clk_i     ( ref_clk     ),
+    .testmode_i    ( 1'b0        ),
+    .status_o      (             ),
+    .jtag_tck_i    ( jtag_tck    ),
+    .jtag_tdi_i    ( jtag_tdi    ),
+    .jtag_tdo_o    ( jtag_tdo    ),
+    .jtag_tms_i    ( jtag_tms    ),
+    .jtag_trst_ni  ( jtag_trst_n ),
+    .uart_rx_i     ( uart_rx     ),
+    .gpio0_io      ( gpio_pad[0] ),
+    .gpio1_io      ( gpio_pad[1] ),
+    .gpio2_io      ( gpio_pad[2] ),
+    .gpio3_io      ( gpio_pad[3] ),
+    .gpio4_io      ( gpio_pad[4] ),
+    .gpio5_io      ( gpio_pad[5] ),
+    .gpio6_io      ( gpio_pad[6] ),
+    .gpio7_io      ( gpio_pad[7] ),
+    .gpio8_io      ( gpio_pad[8] ),
+    .gpio9_io      ( gpio_pad[9] ),
+    .gpio10_io      ( gpio_pad[10] ),
+    .gpio11_io      ( gpio_pad[11] ),
+    .gpio12_io      ( gpio_pad[12] ),
+    .gpio13_io      ( gpio_pad[13] ),
+    .gpio14_io      ( gpio_pad[14] ),
+    .gpio15_io      ( gpio_pad[15] ),
+    .gpio16_io      ( gpio_pad[16] ),
+    .gpio17_io      ( gpio_pad[17] ),
+    .gpio18_io      ( gpio_pad[18] ),
+    .gpio19_io      ( gpio_pad[19] ),
+    .gpio20_io      ( gpio_pad[20] ),
+    .gpio21_io      ( gpio_pad[21] ),
+    .gpio22_io      ( gpio_pad[22] ),
+    .gpio23_io      ( gpio_pad[23] ),
+    .gpio24_io      ( gpio_pad[24] ),
+    .gpio25_io      ( gpio_pad[25] ),
+    .gpio26_io      ( gpio_pad[26] ),
+    .gpio27_io      ( gpio_pad[27] ),
+    .gpio28_io      ( gpio_pad[28] ),
+    .gpio29_io      ( gpio_pad[29] ),
+    .gpio30_io      ( gpio_pad[30] ),
+    .gpio31_io      ( gpio_pad[31] ),
+    .uart_tx_o     ( uart_tx     )
+  );
+  `else
   `ifdef TARGET_NETLIST_YOSYS
   \croc_soc$croc_chip.i_croc_soc i_croc_soc (
   `else
@@ -144,6 +213,7 @@ module tb_croc_soc #(
     .gpio_o        ( gpio_out    ),
     .gpio_out_en_o ( gpio_out_en )
   );
+  `endif
 
   /////////////////
   //  Testbench  //

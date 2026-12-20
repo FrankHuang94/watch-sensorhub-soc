@@ -72,9 +72,10 @@ if [[ "$DRYRUN" -eq 1 ]]; then
 fi
 source "$CROC_ROOT/env.sh"
 
-GDS_PATH="$SCRIPT_DIR/out/${PROJ_NAME}.sealed.gds.gz"
+# WSH-1: DRC_GDS / DRC_RUN_DIR select another layout (e.g. the filled GDS)
+GDS_PATH="${DRC_GDS:-$SCRIPT_DIR/out/${PROJ_NAME}.sealed.gds.gz}"
 TOP_CELL="${TOP_DESIGN}_sealed"
-RUN_DIR="$SCRIPT_DIR/drc-$MODE"
+RUN_DIR="${DRC_RUN_DIR:-$SCRIPT_DIR/drc-$MODE}"
 DRC_RUNNER="$KLAYOUT_PATH/tech/drc/run_drc.py"
 
 # The upstream runner builds a shell command from these values.

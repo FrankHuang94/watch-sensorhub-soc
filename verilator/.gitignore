@@ -5,3 +5,5 @@ croc_netlist_yosys.f
 *.fst
 *.fst.hier
 *.log
+croc_netlist_routed.f
+technology_netlist_routed.f
