@@ -20,10 +20,11 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-24.04
-    # WSH-1: 180 -> 240. With the 16 KiB SRAM floorplan and pin-access padding
-    # (ADR 0011) the run on a 4-vCPU runner is ~3 h: P&R 2 h 04 min (detailed
-    # routing to 0 violations) plus minimal DRC ~50 min (Metaln:filler alone 46 min).
-    timeout-minutes: 240
+    # WSH-1: 180 -> 300. With the 16 KiB SRAM floorplan and pin-access padding
+    # (ADR 0011) a 4-vCPU runner needs 3-4 h: two runs on PR #10 took P&R
+    # 2 h 04 / 2 h 36 min and minimal DRC ~50 / 67 min (Metaln:filler 46 / 45 min,
+    # Seal.l 12 min); the passing run finished in 3 h 50 min.
+    timeout-minutes: 300
     steps:
       - name: Checkout repository (with submodules)
         uses: actions/checkout@v4
