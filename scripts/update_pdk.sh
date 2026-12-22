@@ -95,7 +95,7 @@ while IFS=, read -r source_type source revision source_sha256 path patch_file ou
     case "$source_type" in
         github)
             url="https://raw.githubusercontent.com/$source/$revision/$path"
-            curl --fail --location --silent --show-error "$url" --output "$temporary_file"
+            curl --fail --location --silent --show-error --connect-timeout 30 --retry 5 --retry-delay 20 --retry-all-errors "$url" --output "$temporary_file"
             ;;
         tar|zip)
             [[ -n "$source_sha256" ]] || {
@@ -104,7 +104,7 @@ while IFS=, read -r source_type source revision source_sha256 path patch_file ou
             }
             temporary_archive="$temporary_directory/$source_sha256"
             if [[ ! -f "$temporary_archive" ]]; then
-                curl --fail --location --silent --show-error "$source" --output "$temporary_archive.tmp"
+                curl --fail --location --silent --show-error --connect-timeout 30 --retry 5 --retry-delay 20 --retry-all-errors "$source" --output "$temporary_archive.tmp"
                 archive_hash="$(sha256sum "$temporary_archive.tmp" | awk '{print $1}')"
                 if [[ "$archive_hash" != "$source_sha256" ]]; then
                     echo "[ERROR] Archive hash mismatch: $source" >&2
