@@ -7,8 +7,8 @@
 # (Croc leaves extraction commented out because it trims metal patches before
 # the database is written; this session writes nothing back, so that is harmless).
 # WSH_STA_RCX=0 falls back to a fresh global route + estimate_parasitics. Corners as loaded by init_tech.tcl (tt, ff);
-# WSH_STDCELL_TT_LIB=<ss lib> puts the slow standard cells into corner "tt" (SRAM and
-# IO cells have typical/fast libraries only).
+# WSH_STDCELL_TT_LIB, WSH_IO_TT_LIB and WSH_SRAM_TT_LIBS put slow libraries into corner
+# "tt" (scripts/sta_slow.sh does it for all three: 1.08 V, 125 C).
 # Usage (from openroad/): [WSH_STDCELL_TT_LIB=...] STA_OUT=<dir> openroad -exit scripts/sta_postroute.tcl
 source scripts/startup.tcl
 set out [expr {[info exists ::env(STA_OUT)] ? $::env(STA_OUT) : "reports/sta_postroute"}]

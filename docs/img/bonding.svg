@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 940" font-family="Helvetica,Arial,sans-serif" font-size="11">
+<rect width="900" height="940" fill="#ffffff"/>
+<rect x="150.0" y="150.0" width="600.0" height="600.0" fill="#f3f1ea" stroke="#333333"/>
+<text x="450" y="444" text-anchor="middle" font-size="20" fill="#333333">WSH-1</text>
+<text x="450" y="464" text-anchor="middle" fill="#333333">2.0 x 2.0 mm</text>
+<rect x="162.6" y="239.1" width="21.0" height="21.0" fill="#7f8c8d"/>
+<text x="142.0" y="253.6" text-anchor="end" fill="#222222">VSSIO  1</text>
+<rect x="162.6" y="265.8" width="21.0" height="21.0" fill="#e08a1e"/>
+<text x="142.0" y="280.3" text-anchor="end" fill="#222222">VDDIO  2</text>
+<rect x="162.6" y="292.5" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="307.0" text-anchor="end" fill="#222222">uart_rx_i  3</text>
+<rect x="162.6" y="319.2" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="333.7" text-anchor="end" fill="#222222">uart_tx_o  4</text>
+<rect x="162.6" y="345.9" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="360.4" text-anchor="end" fill="#222222">testmode_i  5</text>
+<rect x="162.6" y="372.6" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="387.1" text-anchor="end" fill="#222222">status_o  6</text>
+<rect x="162.6" y="399.3" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="413.8" text-anchor="end" fill="#222222">clk_i  7</text>
+<rect x="162.6" y="426.0" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="440.5" text-anchor="end" fill="#222222">ref_clk_i  8</text>
+<rect x="162.6" y="452.7" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="467.2" text-anchor="end" fill="#222222">rst_ni  9</text>
+<rect x="162.6" y="479.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="493.9" text-anchor="end" fill="#222222">jtag_tck_i  10</text>
+<rect x="162.6" y="506.1" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="520.6" text-anchor="end" fill="#222222">jtag_trst_ni  11</text>
+<rect x="162.6" y="532.8" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="547.3" text-anchor="end" fill="#222222">jtag_tms_i  12</text>
+<rect x="162.6" y="559.5" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="574.0" text-anchor="end" fill="#222222">jtag_tdi_i  13</text>
+<rect x="162.6" y="586.2" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="142.0" y="600.7" text-anchor="end" fill="#222222">jtag_tdo_o  14</text>
+<rect x="162.6" y="612.9" width="21.0" height="21.0" fill="#34495e"/>
+<text x="142.0" y="627.4" text-anchor="end" fill="#222222">VSS  15</text>
+<rect x="162.6" y="639.6" width="21.0" height="21.0" fill="#c0392b"/>
+<text x="142.0" y="654.1" text-anchor="end" fill="#222222">VDD  16</text>
+<rect x="239.1" y="716.4" width="21.0" height="21.0" fill="#7f8c8d"/>
+<text transform="translate(253.6,758.0) rotate(-90)" text-anchor="end" fill="#222222">VSSIO  17</text>
+<rect x="265.8" y="716.4" width="21.0" height="21.0" fill="#e08a1e"/>
+<text transform="translate(280.3,758.0) rotate(-90)" text-anchor="end" fill="#222222">VDDIO  18</text>
+<rect x="292.5" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(307.0,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO0  19</text>
+<rect x="319.2" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(333.7,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO1  20</text>
+<rect x="345.9" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(360.4,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO2  21</text>
+<rect x="372.6" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(387.1,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO3  22</text>
+<rect x="399.3" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(413.8,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO4  23</text>
+<rect x="426.0" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(440.5,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO5  24</text>
+<rect x="452.7" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(467.2,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO6  25</text>
+<rect x="479.4" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(493.9,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO7  26</text>
+<rect x="506.1" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(520.6,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO8  27</text>
+<rect x="532.8" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(547.3,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO9  28</text>
+<rect x="559.5" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(574.0,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO10  29</text>
+<rect x="586.2" y="716.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(600.7,758.0) rotate(-90)" text-anchor="end" fill="#222222">GPIO11  30</text>
+<rect x="612.9" y="716.4" width="21.0" height="21.0" fill="#34495e"/>
+<text transform="translate(627.4,758.0) rotate(-90)" text-anchor="end" fill="#222222">VSS  31</text>
+<rect x="639.6" y="716.4" width="21.0" height="21.0" fill="#c0392b"/>
+<text transform="translate(654.1,758.0) rotate(-90)" text-anchor="end" fill="#222222">VDD  32</text>
+<rect x="716.4" y="639.9" width="21.0" height="21.0" fill="#7f8c8d"/>
+<text x="758.0" y="654.4" fill="#222222">33  VSSIO</text>
+<rect x="716.4" y="613.2" width="21.0" height="21.0" fill="#e08a1e"/>
+<text x="758.0" y="627.7" fill="#222222">34  VDDIO</text>
+<rect x="716.4" y="586.5" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="758.0" y="601.0" fill="#222222">35  GPIO12</text>
+<rect x="716.4" y="559.8" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="758.0" y="574.3" fill="#222222">36  GPIO13</text>
+<rect x="716.4" y="533.1" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="758.0" y="547.6" fill="#222222">37  GPIO14</text>
+<rect x="716.4" y="506.4" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="758.0" y="520.9" fill="#222222">38  GPIO15</text>
+<rect x="716.4" y="479.7" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="758.0" y="494.2" fill="#222222">39  GPIO16</text>
+<rect x="716.4" y="453.0" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="758.0" y="467.5" fill="#222222">40  GPIO17</text>
+<rect x="716.4" y="426.3" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="758.0" y="440.8" fill="#222222">41  GPIO18</text>
+<rect x="716.4" y="399.6" width="21.0" height="21.0" fill="#4a78b5"/>
+<text x="758.0" y="414.1" fill="#222222">42  GPIO19</text>
+<rect x="716.4" y="372.9" width="21.0" height="21.0" fill="#1f7a5c"/>
+<text x="758.0" y="387.4" fill="#222222">43  SPI_SCK</text>
+<rect x="716.4" y="346.2" width="21.0" height="21.0" fill="#1f7a5c"/>
+<text x="758.0" y="360.7" fill="#222222">44  SPI_MOSI</text>
+<rect x="716.4" y="319.5" width="21.0" height="21.0" fill="#1f7a5c"/>
+<text x="758.0" y="334.0" fill="#222222">45  SPI_MISO</text>
+<rect x="716.4" y="292.8" width="21.0" height="21.0" fill="#1f7a5c"/>
+<text x="758.0" y="307.3" fill="#222222">46  SPI_CS0_N</text>
+<rect x="716.4" y="266.1" width="21.0" height="21.0" fill="#34495e"/>
+<text x="758.0" y="280.6" fill="#222222">47  VSS</text>
+<rect x="716.4" y="239.4" width="21.0" height="21.0" fill="#c0392b"/>
+<text x="758.0" y="253.9" fill="#222222">48  VDD</text>
+<rect x="639.9" y="162.6" width="21.0" height="21.0" fill="#7f8c8d"/>
+<text transform="translate(654.4,142.0) rotate(-90)" fill="#222222">49  VSSIO</text>
+<rect x="613.2" y="162.6" width="21.0" height="21.0" fill="#e08a1e"/>
+<text transform="translate(627.7,142.0) rotate(-90)" fill="#222222">50  VDDIO</text>
+<rect x="586.5" y="162.6" width="21.0" height="21.0" fill="#1f7a5c"/>
+<text transform="translate(601.0,142.0) rotate(-90)" fill="#222222">51  SPI_CS1_N</text>
+<rect x="559.8" y="162.6" width="21.0" height="21.0" fill="#1f7a5c"/>
+<text transform="translate(574.3,142.0) rotate(-90)" fill="#222222">52  I2S_SCK</text>
+<rect x="533.1" y="162.6" width="21.0" height="21.0" fill="#1f7a5c"/>
+<text transform="translate(547.6,142.0) rotate(-90)" fill="#222222">53  I2S_WS</text>
+<rect x="506.4" y="162.6" width="21.0" height="21.0" fill="#1f7a5c"/>
+<text transform="translate(520.9,142.0) rotate(-90)" fill="#222222">54  I2S_SD</text>
+<rect x="479.7" y="162.6" width="21.0" height="21.0" fill="#1f7a5c"/>
+<text transform="translate(494.2,142.0) rotate(-90)" fill="#222222">55  HOST_WAKE</text>
+<rect x="453.0" y="162.6" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(467.5,142.0) rotate(-90)" fill="#222222">56  GPIO29</text>
+<rect x="426.3" y="162.6" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(440.8,142.0) rotate(-90)" fill="#222222">57  GPIO30</text>
+<rect x="399.6" y="162.6" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(414.1,142.0) rotate(-90)" fill="#222222">58  GPIO31</text>
+<rect x="372.9" y="162.6" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(387.4,142.0) rotate(-90)" fill="#222222">59  unused0</text>
+<rect x="346.2" y="162.6" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(360.7,142.0) rotate(-90)" fill="#222222">60  unused1</text>
+<rect x="319.5" y="162.6" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(334.0,142.0) rotate(-90)" fill="#222222">61  unused2</text>
+<rect x="292.8" y="162.6" width="21.0" height="21.0" fill="#4a78b5"/>
+<text transform="translate(307.3,142.0) rotate(-90)" fill="#222222">62  unused3</text>
+<rect x="266.1" y="162.6" width="21.0" height="21.0" fill="#34495e"/>
+<text transform="translate(280.6,142.0) rotate(-90)" fill="#222222">63  VSS</text>
+<rect x="239.4" y="162.6" width="21.0" height="21.0" fill="#c0392b"/>
+<text transform="translate(253.9,142.0) rotate(-90)" fill="#222222">64  VDD</text>
+<rect x="130" y="908" width="12" height="12" fill="#c0392b"/>
+<text x="147" y="918" fill="#222222">VDD 1.2 V</text>
+<rect x="235" y="908" width="12" height="12" fill="#34495e"/>
+<text x="252" y="918" fill="#222222">VSS</text>
+<rect x="340" y="908" width="12" height="12" fill="#e08a1e"/>
+<text x="357" y="918" fill="#222222">VDDIO 3.3 V</text>
+<rect x="445" y="908" width="12" height="12" fill="#7f8c8d"/>
+<text x="462" y="918" fill="#222222">VSSIO</text>
+<rect x="550" y="908" width="12" height="12" fill="#1f7a5c"/>
+<text x="567" y="918" fill="#222222">sensor hub</text>
+<rect x="655" y="908" width="12" height="12" fill="#4a78b5"/>
+<text x="672" y="918" fill="#222222">Croc I/O</text>
+</svg>

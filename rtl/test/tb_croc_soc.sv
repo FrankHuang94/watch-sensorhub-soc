@@ -323,7 +323,11 @@ module tb_croc_soc #(
     @(posedge sys_clk);
     $display("@%t | [TB] SAIF window start -> %s", $time, saif_file);
     $dumpfile(saif_file);
+    `ifdef TARGET_NETLIST_ROUTED
+    $dumpvars(0, i_croc_chip);
+    `else
     $dumpvars(0, i_croc_soc);
+    `endif
     fork
       forever begin #5ms; $display("@%t | [TB] SAIF window running", $time); end
     join_none

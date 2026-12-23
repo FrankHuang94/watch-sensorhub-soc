@@ -25,7 +25,7 @@ The steps, all run with Croc's OpenROAD and KLayout scripts:
 | Setup slack, 50 MHz, typical corner (OpenRCX wires) | **+0.28 ns**, TNS 0 | `scripts/sta_postroute.tcl` |
 | Hold slack, fast corner | **+0.02 ns**, TNS 0 | same |
 | Reset tree (recovery/removal) | +14.1 ns | same, "asynchronous" path group |
-| Slow corner (1.08 V, 125 °C cells) | −12.0 ns: about 31 MHz | `WSH_STDCELL_TT_LIB=…ss…` |
+| Slow corner (1.08 V, 125 °C) | −12.0 ns: about 31 MHz | `scripts/sta_slow.sh` |
 | Routed-netlist firmware tests | helloworld, step/heart-rate, VAD: PASS | `scripts/sim_routed.sh` |
 | Full DRC (with seal ring and fill) | **0** required-rule markers; 873 recommended-rule markers at Croc's pad ring, waived | `klayout/scripts/drc_resumable.py` |
 | LVS (core: all standard cells and wiring; pads and SRAMs as foundry IP) | **match**, 0 errors | `scripts/run_lvs.sh` |

@@ -29,11 +29,12 @@ read_liberty -corner tt [expr {[info exists ::env(WSH_STDCELL_TT_LIB)] ? $::env(
 read_liberty -corner ff ${pdk_cells_lib}/ez130_8t_ff_1p32v_m40c.lib
 
 puts "Init IO cells"
-read_liberty -corner tt ${pdk_io_lib}/sg13cmos5l_io_typ_1p2V_3p3V_25C.lib
+# WSH-1 (Phase 8): WSH_IO_TT_LIB and WSH_SRAM_TT_LIBS (glob pattern) do the same for pads and SRAMs
+read_liberty -corner tt [expr {[info exists ::env(WSH_IO_TT_LIB)] ? $::env(WSH_IO_TT_LIB) : "${pdk_io_lib}/sg13cmos5l_io_typ_1p2V_3p3V_25C.lib"}]
 read_liberty -corner ff ${pdk_io_lib}/sg13cmos5l_io_fast_1p32V_3p6V_m40C.lib
 
 puts "Init SRAM macros"
-foreach file [glob -directory $pdk_sram_lib RM_IHPSG13*_typ_1p20V_25C.lib] {
+foreach file [glob [expr {[info exists ::env(WSH_SRAM_TT_LIBS)] ? $::env(WSH_SRAM_TT_LIBS) : "$pdk_sram_lib/RM_IHPSG13*_typ_1p20V_25C.lib"}]] {
 	read_liberty -corner tt "$file"
 }
 

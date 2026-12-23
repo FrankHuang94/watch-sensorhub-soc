@@ -89,6 +89,7 @@ median).
   - kicked, it stays quiet for 600 ticks;
   - unkicked, it barks at exactly tick 100, with an interrupt and a HOST_WAKE event;
   - then it bites, resetting the whole chip. The program restarts from SRAM and finds the hub back in its reset state.
+    *(Correction, Phase 8: in the test it is the testbench that wakes the boot ROM after the reset, as a JTAG host would. On a real chip the core waits in the boot ROM until a host raises that interrupt; see `docs/08-tapeout-readiness.md`, gap G3.)*
 - **End to end:** the demo (above).
 - **Croc:** Croc's own 8 firmware tests still pass with the hub attached.
 - **Unit:** register-map freshness, model tests, lint, all cocotb benches (full trace suites), formal proofs.
