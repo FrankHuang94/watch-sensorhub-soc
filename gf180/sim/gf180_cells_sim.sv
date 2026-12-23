@@ -4,7 +4,10 @@
 //
 // Functional models Verilator can simulate, for the GF180MCU cells whose vendor models it cannot:
 // the flip-flop and clock-gate types this netlist uses (vendor: user-defined primitives) and the pads
-// (vendor: resistive switches). Combinational cells and the SRAM use the vendor models.
+// (vendor: resistive switches). The SRAM is here because the vendor model reads its inputs 100 ps after
+// the clock edge, when a zero-delay netlist has already changed them; this one has the same function but
+// samples at the edge (hold time at the real pins is static timing analysis' job). Combinational cells
+// use the vendor models.
 // gf180/sim_gate.sh stops if the netlist contains a sequential cell that is not listed here.
 
 `define WSH_FF(name_) \
@@ -55,4 +58,18 @@ module gf180mcu_fd_io__bi_24t (
 );
   assign PAD = OE ? A : 1'bz;
   assign Y   = PAD & IE;
+endmodule
+
+module gf180mcu_fd_ip_sram__sram512x8m8wm1 (
+  input  logic       CLK, input logic CEN, input logic GWEN,
+  input  logic [7:0] WEN,
+  input  logic [8:0] A,
+  input  logic [7:0] D,
+  output logic [7:0] Q
+);
+  logic [7:0] mem [512];
+  always_ff @(posedge CLK) begin
+    if (!CEN && !GWEN && !(&WEN)) mem[A] <= (mem[A] & WEN) | (D & ~WEN);  // Q holds during a write
+    else if (!CEN && GWEN)        Q <= mem[A];
+  end
 endmodule

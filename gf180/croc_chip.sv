@@ -2,9 +2,9 @@
 // Solderpad Hardware License, Version 0.51, see LICENSE for details.
 // SPDX-License-Identifier: SHL-0.51
 //
-// GF180MCU chip top: croc_soc inside the pad ring of wafer.space's 1x0.5 slot (ADR 0013).
+// GF180MCU chip top: croc_soc inside the pad ring of wafer.space's full slot (1x1) (ADR 0013).
 // Same module name and ports as rtl/croc_chip.sv, so the testbench and the pinout names carry over;
-// spare_io replaces the supply pads the slot does not need. Pad order: gf180/librelane/slot_1x0p5.yaml.
+// spare_io replaces the supply pads the slot does not need. Pad order: gf180/librelane/slot_1x1.yaml.
 // I/O and core share one 3.3 V supply (the foundry pads join the two domains).
 
 // foundry pads; CS=0 and SL=0 on every driver, as in wafer.space's template
@@ -146,7 +146,7 @@ module croc_chip import croc_pkg::*; #() (
   `WSH_PAD_IO(pad_spare6, spare_io[6], 1'b0, 1'b0, , 1'b0, 1'b1)
   `WSH_PAD_IO(pad_spare7, spare_io[7], 1'b0, 1'b0, , 1'b0, 1'b1)
 
-  // Supply pads: 8 + 8, at the slot's fixed positions (vdd/vss pads are the same cells here)
+  // Supply pads: 8 VDD + 10 VSS, at the slot's fixed positions (vdd/vss pads are the same cells here)
   (* keep *) gf180mcu_fd_io__dvdd pad_vdd0 ();
   (* keep *) gf180mcu_fd_io__dvdd pad_vdd1 ();
   (* keep *) gf180mcu_fd_io__dvdd pad_vdd2 ();
@@ -163,6 +163,8 @@ module croc_chip import croc_pkg::*; #() (
   (* keep *) gf180mcu_fd_io__dvss pad_vss5 ();
   (* keep *) gf180mcu_fd_io__dvss pad_vss6 ();
   (* keep *) gf180mcu_fd_io__dvss pad_vss7 ();
+  (* keep *) gf180mcu_fd_io__dvss pad_vss8 ();
+  (* keep *) gf180mcu_fd_io__dvss pad_vss9 ();
 
   // Identification cells wafer.space fills in; required by its precheck
   (* keep *) gf180mcu_ws_ip__qrcode_id  qrcode_id ();

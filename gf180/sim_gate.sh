@@ -42,7 +42,7 @@ print(f"{sum(used.values())} cells, {len(names)} vendor cell models, dropped (no
       f"{ {c: used[c] for c in phys} }")
 PY
   (cd verilator && ./run_verilator.sh --flist-netlist > /dev/null 2>&1)
-  sed -e "s|^../yosys/out/netlist_debug.v\$|$OUT/cells.v\n$PWD/gf180/sim/gf180_cells_sim.sv\n$R/gf180mcu_ocd_ip_sram/verilog/gf180mcu_ocd_ip_sram__sram1024x8m8wm1.v\n$OUT/netlist.v|" \
+  sed -e "s|^../yosys/out/netlist_debug.v\$|$OUT/cells.v\n$PWD/gf180/sim/gf180_cells_sim.sv\n$OUT/netlist.v|" \
       -e 's|^+define+TARGET_NETLIST_YOSYS$|+define+TARGET_NETLIST_YOSYS\n+define+TARGET_NETLIST_ROUTED|' \
       verilator/croc_netlist_yosys.f > "$OUT/sim.f"
   (cd verilator && verilator -Wno-fatal -Wno-style -Wno-BLKANDNBLK -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC \
@@ -52,7 +52,7 @@ PY
 fi
 run() {
   local n; n=$(basename "$1"); local t0=$SECONDS
-  (cd "$ROOTDIR/verilator" && timeout 7200 "$OUT/obj/Vtb_croc_soc" +binary=../sw/bin/$1.hex +nowave) > "$OUT/$n.log" 2>&1
+  (cd "$ROOTDIR/verilator" && timeout 7200 "$OUT/obj/Vtb_croc_soc" +binary=../sw/bin/$1.hex +nowave $([[ $n == test_gpio ]] && echo +gpio_loopback)) > "$OUT/$n.log" 2>&1
   if grep -q "Simulation finished: SUCCESS" "$OUT/$n.log"; then echo "$n PASS $((SECONDS - t0)) s"; else echo "$n FAIL $OUT/$n.log"; return 1; fi
 }
 export -f run; export OUT ROOTDIR=$PWD

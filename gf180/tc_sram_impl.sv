@@ -2,9 +2,9 @@
 // Solderpad Hardware License, Version 0.51, see LICENSE for details.
 // SPDX-License-Identifier: SHL-0.51
 //
-// GF180MCU SRAM banks (ADR 0013): any 1-port, latency-1 bank whose depth is a multiple of 1024 words
-// and whose bytes have a write enable each, built from 1024x8 macros
-// gf180mcu_ocd_ip_sram__sram1024x8m8wm1 (3.3 V). WSH-1's 2048x32 bank takes 2 rows x 4 bytes.
+// GF180MCU SRAM banks (ADR 0013): any 1-port, latency-1 bank whose depth is a multiple of 512 words
+// and whose bytes have a write enable each, built from the foundry's 512x8 macros
+// gf180mcu_fd_ip_sram__sram512x8m8wm1. WSH-1's 2048x32 bank takes 4 rows x 4 bytes.
 // Only the addressed row is enabled. Read data holds until the next read, as in ihp13/.
 
 module tc_sram_blackbox #(
@@ -49,20 +49,20 @@ module tc_sram_impl #(
   input  be_t   [NumPorts-1:0] be_i,
   output data_t [NumPorts-1:0] rdata_o
 );
-  localparam int unsigned MacroWords = 32'd1024;
+  localparam int unsigned MacroWords = 32'd512;
   localparam int unsigned NumRows    = NumWords / MacroWords;
   localparam int unsigned RowWidth   = (NumRows > 1) ? $clog2(NumRows) : 1;
 
   assign impl_o = ImplOutSim;
 
   if (NumPorts == 1 && Latency == 1 && ByteWidth == 8 && DataWidth % 8 == 0
-      && NumWords % MacroWords == 0) begin : gen_1024x8
+      && NumWords % MacroWords == 0) begin : gen_512x8
 
     logic [NumRows-1:0][DataWidth-1:0] row_rdata;
     logic [RowWidth-1:0] row_sel, row_rd_q;
 
     if (NumRows > 1) begin : gen_row_sel
-      assign row_sel = addr_i[0][AddrWidth-1:10];
+      assign row_sel = addr_i[0][AddrWidth-1:9];
       // the row whose macro drives the read data; changes only on a read
       always_ff @(posedge clk_i or negedge rst_ni) begin
         if (!rst_ni)                   row_rd_q <= '0;
@@ -75,12 +75,12 @@ module tc_sram_impl #(
 
     for (genvar r = 0; r < NumRows; r++) begin : gen_row
       for (genvar b = 0; b < DataWidth / 8; b++) begin : gen_byte
-        gf180mcu_ocd_ip_sram__sram1024x8m8wm1 i_cut (
+        gf180mcu_fd_ip_sram__sram512x8m8wm1 i_cut (
           .CLK  ( clk_i                                      ),
           .CEN  ( ~(req_i[0] && (row_sel == RowWidth'(r)))    ),
           .GWEN ( ~we_i[0]                                   ),
           .WEN  ( {8{~be_i[0][b]}}                           ),
-          .A    ( addr_i[0][9:0]                             ),
+          .A    ( addr_i[0][8:0]                             ),
           .D    ( wdata_i[0][8*b+:8]                         ),
           .Q    ( row_rdata[r][8*b+:8]                       )
         );

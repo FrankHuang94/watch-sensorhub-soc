@@ -129,8 +129,11 @@ module tb_croc_soc #(
   // buffer, hold and clock-tree cell layout added), not its delays.
   wire [GpioCount-1:0] gpio_pad;
   localparam logic [GpioCount-1:0] TbDrives = (GpioCount'(1) << 22) | (GpioCount'(1) << 27);
+  // +gpio_loopback: gpio3:0 back to gpio7:4, which test_gpio expects (croc_vip does it in RTL runs)
+  bit gpio_loop;
+  initial gpio_loop = $test$plusargs("gpio_loopback") != 0;
   for (genvar i = 0; i < GpioCount; i++) begin : gen_pad
-    assign gpio_pad[i] = TbDrives[i] ? gpio_in[i] : 1'bz;
+    assign gpio_pad[i] = (TbDrives[i] || (gpio_loop && i inside {[4:7]})) ? gpio_in[i] : 1'bz;
     assign gpio_out[i] = gpio_pad[i];
   end
   assign gpio_out_en = ~TbDrives;

@@ -3,13 +3,13 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # GF180MCU replacement for yosys/scripts/init_tech.tcl (WSH_TECH=gf180, see gf180/run_synthesis.sh):
-# 7-track 5 V foundry cells at 3.3 V, 1024x8 3.3 V SRAM macros, foundry pads.
+# 7-track 5 V foundry cells at 3.3 V, the foundry's 512x8 SRAM, foundry pads.
 
 set pdk_ref   $::env(PDK_ROOT)/gf180mcuD/libs.ref
 set scl       gf180mcu_fd_sc_mcu7t5v0
-set sram      gf180mcu_ocd_ip_sram__sram1024x8m8wm1
+set sram      gf180mcu_fd_ip_sram__sram512x8m8wm1
 set tech_cells  [list $pdk_ref/$scl/lib/${scl}__tt_025C_3v30.lib]
-set tech_macros [list $pdk_ref/gf180mcu_ocd_ip_sram/lib/${sram}__tt_025C_3v30.lib]
+set tech_macros [list $pdk_ref/gf180mcu_fd_ip_sram/lib/${sram}__tt_025C_3v30.lib]
 set tech_cell_tiehi [list ${scl}__tieh Z]
 set tech_cell_tielo [list ${scl}__tiel ZN]
 

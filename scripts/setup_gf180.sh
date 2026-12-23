@@ -17,7 +17,7 @@ TEMPLATE_COMMIT=64d27127cdd64d12468e866a831aa6714f2be50a
 PRECHECK_COMMIT=f4fd988132611075e1ddb874bc0feefbf37a0baf
 export PDK_ROOT=/foss/pdks
 G=/foss/tools/gf180                       # venv, template, precheck
-LIBS=(gf180mcu_fd_sc_mcu7t5v0 gf180mcu_fd_io gf180mcu_fd_pr gf180mcu_fd_ip_sram gf180mcu_ocd_ip_sram)
+LIBS=(gf180mcu_fd_sc_mcu7t5v0 gf180mcu_fd_io gf180mcu_fd_pr gf180mcu_fd_ip_sram)
 bad=0
 check() {
   local label=$1; shift
@@ -50,7 +50,7 @@ dpkg -s libglu1-mesa tcl-tclreadline libtk8.6 tk8.6 > /dev/null 2>&1 || {
 "$G/venv/bin/pip" install -q --disable-pip-version-check "librelane[tools]==$LL_VERSION" || bad=1
 
 for c in $PDK_PRECHECK $PDK_COMMIT; do    # the last one enabled becomes the default
-  [[ -d $PDK_ROOT/ciel/gf180mcu/versions/$c/gf180mcuD/libs.ref/gf180mcu_ocd_ip_sram ]] && continue
+  [[ -d $PDK_ROOT/ciel/gf180mcu/versions/$c/gf180mcuD/libs.ref/gf180mcu_fd_ip_sram ]] && continue
   "$G/venv/bin/ciel" enable "$c" --pdk-root "$PDK_ROOT" --pdk-family gf180mcu \
     "${LIBS[@]/#/-l}" > /dev/null || bad=1
 done

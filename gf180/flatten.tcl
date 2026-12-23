@@ -7,7 +7,7 @@ yosys -import
 set d $::env(WSH_SYN_DIR)/out
 set r $::env(PDK_ROOT)/gf180mcuD/libs.ref
 read_liberty -lib $r/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib
-read_liberty -lib $r/gf180mcu_ocd_ip_sram/lib/gf180mcu_ocd_ip_sram__sram1024x8m8wm1__tt_025C_3v30.lib
+read_liberty -lib $r/gf180mcu_fd_ip_sram/lib/gf180mcu_fd_ip_sram__sram512x8m8wm1__tt_025C_3v30.lib
 read_verilog -lib $r/gf180mcu_fd_io/verilog/gf180mcu_fd_io__blackbox.v
 foreach f [glob $::env(WS_TEMPLATE)/ip/*/vh/*.v] { read_verilog -lib $f }
 read_verilog $d/croc_yosys.v
