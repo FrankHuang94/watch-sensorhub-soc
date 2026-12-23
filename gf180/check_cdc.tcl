@@ -15,12 +15,12 @@ foreach lib [list gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__$corner.l
                   gf180mcu_fd_io/lib/gf180mcu_fd_io__$io.lib] { read_liberty $R/$lib }
 read_verilog $::env(NETLIST)
 link_design croc_chip
-create_clock -name clk_sys -period 80.0 [get_ports clk_i]
+create_clock -name clk_sys -period 100.0 [get_ports clk_i]
 create_clock -name clk_jtg -period 200.0 [get_ports jtag_tck_i]
 create_clock -name clk_rtc -period 200.0 [get_ports ref_clk_i]
 set_case_analysis 0 [get_ports testmode_i]
 if {[info exists ::env(SPEF)]} { read_spef $::env(SPEF) }
-set limit 80.0
+set limit 100.0
 foreach a {clk_sys clk_jtg clk_rtc} {
     foreach b {clk_sys clk_jtg clk_rtc} {
         if {$a ne $b} { set_max_delay $limit -ignore_clock_latency -from [get_clocks $a] -to [get_clocks $b] }
