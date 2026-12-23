@@ -83,9 +83,12 @@ def main():
     ap.add_argument("pins_saif")
     ap.add_argument("--top", default="croc_chip")
     ap.add_argument("--scope", default="tb_croc_soc")
+    ap.add_argument("--strip", type=int, default=0,
+                    help="drop this many leading instance levels (routed chip: the testbench)")
     a = ap.parse_args()
     mods = parse_netlist(a.netlist)
     header, nets = parse_saif(a.nets_saif)
+    nets = {path[a.strip:]: recs for path, recs in nets.items()}
     # module of every SAIF instance path: walk the hierarchy from the top
     def module_of(path):
         mod = a.top
@@ -113,7 +116,8 @@ def main():
                 if rec is None:
                     continue
                 node = tree
-                for name in path[1:] + (inst,):
+                # a flattened netlist's a/b/c names: the reader wants nested instances
+                for name in path[1:] + tuple(inst.split("/")):
                     node = node.setdefault(name, {})
                 node.setdefault("__pins__", {})[pin] = rec
                 n_pins += 1

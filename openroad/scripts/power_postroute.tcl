@@ -12,7 +12,7 @@ read_spef $::env(SPEF)
 create_clock -name clk_jtg -period 1e9 [get_ports jtag_tck_i]
 create_clock -name clk_rtc -period 30517.578 [get_ports ref_clk_i]
 set_power_activity -input -activity 0.0
-read_saif -scope tb_croc_soc $::env(SAIF)
+read_saif -scope i_croc_chip $::env(SAIF)
 report_activity_annotation > $::env(POWER_OUT).annotation
 report_power -corner tt > $::env(POWER_OUT)
 set leaves [list]
