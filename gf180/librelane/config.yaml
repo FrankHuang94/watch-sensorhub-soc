@@ -54,6 +54,10 @@ DESIGN_REPAIR_MAX_CAP_PCT: 5
 DESIGN_REPAIR_MAX_SLEW_PCT: 10
 TIMING_VIOLATION_CORNERS: ["*"]     # sign off setup and hold at all nine corners
 RSZ_CORNERS: [max_ss_125C_3v00, min_ff_n40C_3v60, nom_tt_025C_3v30]
+# Two SRAMs per clock buffer, and a stronger buffer available: the default puts four on a clkbuf_8, whose
+# 4.1 ns edge exceeds the macro's 3.18 ns limit. (One per buffer crashes this OpenROAD: ORD-2008.)
+CTS_MACRO_CLUSTERING_SIZE: 2
+CTS_CLK_BUFFERS: [gf180mcu_fd_sc_mcu7t5v0__clkbuf_4, gf180mcu_fd_sc_mcu7t5v0__clkbuf_8, gf180mcu_fd_sc_mcu7t5v0__clkbuf_16]
 CTS_CORNERS: [max_ss_125C_3v00, min_ff_n40C_3v60, nom_tt_025C_3v30]
 PL_RESIZER_SETUP_SLACK_MARGIN: 4     # placement-level wire estimates vs. routed wires
 PL_RESIZER_HOLD_SLACK_MARGIN: 0.35

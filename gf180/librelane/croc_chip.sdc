@@ -22,10 +22,15 @@ set_timing_derate -late  [expr {1 + $::env(TIME_DERATING_CONSTRAINT) / 100.0}]
 set_max_fanout $::env(MAX_FANOUT_CONSTRAINT) [current_design]
 set_max_transition $::env(MAX_TRANSITION_CONSTRAINT) [current_design]
 set_max_capacitance $::env(MAX_CAPACITANCE_CONSTRAINT) [current_design]
+# the on-chip limits do not apply to the board side of the pads
+set_max_capacitance 50.0 [all_outputs]
+set_max_transition 30.0 [all_outputs]
 set_load 15.0 [all_outputs]          ;# pF: board trace and one device
 
 # asynchronous inputs: the reset synchronizer releases them
 set_false_path -hold -from [get_ports {rst_ni jtag_trst_ni testmode_i}]
+# GPIO and UART inputs only reach the first flip-flop of a synchronizer, so they have no hold requirement
+set_false_path -hold -from [get_ports {gpio*_io uart_rx_i}]
 set_max_delay $TCK_SYS -from [get_ports {rst_ni testmode_i}]
 set_max_delay $TCK_JTG -from [get_ports jtag_trst_ni]
 
