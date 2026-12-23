@@ -37,6 +37,15 @@ CLOCK_PERIOD: 80                    # 12.5 MHz, met at every corner
 PNR_SDC_FILE: dir::cfg/croc_chip.sdc
 SIGNOFF_SDC_FILE: dir::cfg/croc_chip.sdc
 FALLBACK_SDC: dir::cfg/croc_chip.sdc
+# Delay cells are slow by design; left available, repair uses thousands of them as buffers.
+EXTRA_EXCLUDED_CELLS: ["gf180mcu_fd_sc_mcu7t5v0__dly*"]
+# Channels between the SRAM rows: buffers for the SRAM pins only, no ordinary logic.
+PL_SOFT_OBSTRUCTIONS:
+  - [442, 937, 3110, 1037]
+  - [442, 1522, 2220, 1622]
+  - [442, 3500, 2220, 3600]
+  - [442, 4085, 3110, 4185]
+MAX_FANOUT_CONSTRAINT: 20            # the reset tree is built with groups of 20 (gf180/reset_tree.py)
 RSZ_CORNERS: [max_ss_125C_3v00, min_ff_n40C_3v60, nom_tt_025C_3v30]
 CTS_CORNERS: [max_ss_125C_3v00, min_ff_n40C_3v60, nom_tt_025C_3v30]
 PL_RESIZER_HOLD_SLACK_MARGIN: 0.35

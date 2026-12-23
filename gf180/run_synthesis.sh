@@ -18,4 +18,5 @@ bender script flist-plus -t asic -t gf180 -t rtl -t synthesis \
 cd yosys
 yosys -c scripts/yosys_synthesis.tcl > "$WSH_SYN_DIR/yosys.log" 2>&1 || { tail -n 20 "$WSH_SYN_DIR/yosys.log"; exit 1; }
 yosys -c ../gf180/flatten.tcl > "$WSH_SYN_DIR/flatten.log" 2>&1 || { tail -n 20 "$WSH_SYN_DIR/flatten.log"; exit 1; }
-grep -E "Chip area for top|sequential" "$WSH_SYN_DIR/reports/croc_area_logic.rpt"
+python3 ../gf180/reset_tree.py "$WSH_SYN_DIR/out/croc_flat.v"
+grep -A1 "Chip area for top" "$WSH_SYN_DIR/reports/croc_area_logic.rpt"
