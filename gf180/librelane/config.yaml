@@ -46,6 +46,12 @@ PL_SOFT_OBSTRUCTIONS:
   - [442, 3500, 2220, 3600]
   - [442, 4085, 3110, 4185]
 MAX_FANOUT_CONSTRAINT: 20            # the reset tree is built with groups of 20 (gf180/reset_tree.py)
+# The PDK defaults (0.2 pF, 3 ns) suit 5 V. At 3.0 V slow they put a repeater on most nets, which cost
+# ~20 % of the critical path. Per-cell library limits still apply (e.g. 0.32 pF for nand2_1, 15.6 ns).
+MAX_CAPACITANCE_CONSTRAINT: 0.5
+MAX_TRANSITION_CONSTRAINT: 6
+DESIGN_REPAIR_MAX_CAP_PCT: 5
+DESIGN_REPAIR_MAX_SLEW_PCT: 10
 RSZ_CORNERS: [max_ss_125C_3v00, min_ff_n40C_3v60, nom_tt_025C_3v30]
 CTS_CORNERS: [max_ss_125C_3v00, min_ff_n40C_3v60, nom_tt_025C_3v30]
 PL_RESIZER_HOLD_SLACK_MARGIN: 0.35

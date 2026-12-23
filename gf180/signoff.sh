@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Sign-off of a finished gf180/run_layout.sh run: LibreLane's own checks from its metrics, clock
+# crossings with extracted wires at three corners, and wafer.space's precheck on the final GDS.
+# Usage: gf180/signoff.sh <tag> [--no-precheck]     Reports in build/gf180/signoff. Exit 1 on a failure.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+tag=${1:?run tag}; G=/foss/tools/gf180
+RUN=$PWD/build/gf180/ll/runs/$tag OUT=$PWD/build/gf180/signoff
+export PDK_ROOT=${PDK_ROOT:-/foss/pdks} PATH=$G/venv/bin:$PATH
+mkdir -p "$OUT"; rc=0
+F=$RUN/final
+[[ -f $F/metrics.json ]] || { echo "run $tag has no final/: not finished"; exit 1; }
+gds=$(ls "$F"/klayout_gds/*.gds 2>/dev/null || ls "$F"/gds/*.gds); gds=$(head -1 <<< "$gds")
+
+python3 - "$F/metrics.json" <<'PY' || rc=1
+import json, sys
+m = json.load(open(sys.argv[1])); bad = 0
+zero = {"routing DRC (OpenROAD)": "route__drc_errors", "KLayout DRC": "klayout__drc_error__count",
+        "KLayout antenna": "klayout__antenna_error__count", "KLayout density": "klayout__density_error__count",
+        "LVS (Netgen)": "design__lvs_error__count", "power grid": "design__power_grid_violation__count",
+        "disconnected pins (critical)": "design__critical_disconnected_pin__count",
+        "XOR KLayout/Magic GDS": "design__xor_difference__count"}
+for name, key in zero.items():
+    v = m.get(key); ok = v == 0; bad += not ok
+    print(f"{'PASS' if ok else 'FAIL' if v is not None else 'NOT RUN':7s} {name}: {v}")
+print(f"INFO    Magic DRC (not required by wafer.space): {m.get('magic__drc_error__count')}")
+for chk in ("setup", "hold"):
+    for c in ("nom_tt_025C_3v30", "max_ss_125C_3v00", "min_ff_n40C_3v60"):
+        v = m.get(f"timing__{chk}__ws__corner:{c}"); ok = v is not None and v >= 0; bad += not ok
+        print(f"{'PASS' if ok else 'FAIL':7s} {chk} {c}: {v if v is None else round(v, 3)} ns")
+sys.exit(bool(bad))
+PY
+
+for c in "tt_025C_3v30 nom" "ss_125C_3v00 max" "ff_n40C_3v60 min"; do
+  read -r corner rcx <<< "$c"
+  NETLIST=$(ls "$F"/nl/*.v) SPEF=$(ls "$F"/spef/"$rcx"_/*.spef 2>/dev/null || ls "$F"/spef/"$rcx"/*.spef) CORNER=$corner \
+    sta -no_splash -exit gf180/check_cdc.tcl < /dev/null > "$OUT/cdc_$corner.log" 2>&1 || rc=1
+  grep -E "^CDC (PASS|FAIL)" "$OUT/cdc_$corner.log" || { echo "FAIL    CDC $corner did not run: $OUT/cdc_$corner.log"; rc=1; }
+done
+
+if [[ ${2:-} != --no-precheck ]]; then
+  commit=$(sed -n 's/^PDK_COMMIT ?= //p' $G/precheck/Makefile)
+  (cd $G/precheck && PDK_ROOT=$PDK_ROOT/ciel/gf180mcu/versions/$commit PDK=gf180mcuD \
+    python3 precheck.py --input "$gds" --slot 1x1 --top croc_chip --cob --dir "$OUT/precheck" \
+    --output "$OUT/croc_chip.precheck.gds") < /dev/null > "$OUT/precheck.log" 2>&1
+  if [[ $? == 0 ]]; then echo "PASS    wafer.space precheck (1x1, chip-on-board)"; else
+    echo "FAIL    wafer.space precheck: $OUT/precheck.log"; grep -E "\[E\]" -A3 "$OUT/precheck.log" | head -12; rc=1; fi
+fi
+exit $rc
