@@ -8,3 +8,4 @@
 `verilator_config
 tracing_off -file "*/ez130_8t.v"
 tracing_off -file "*/RM_IHPSG13_*"
+tracing_off -file "*/ez130_8t_sim.v"
