@@ -12,7 +12,8 @@ Nothing here has been fabricated.
 
 ## What ships
 
-GitHub Release `v1.0-ihp-tapeout-ready`, built by `scripts/package_release.sh`:
+GitHub Release `v1.0-ihp-tapeout-ready`, built by `scripts/package_release.sh`. The owner publishes it by hand, because
+the build session may not create releases; text and checksums are in `docs/release-notes-v1.0.md`:
 
 | File | What it is |
 |---|---|

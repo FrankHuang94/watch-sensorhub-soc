@@ -3,8 +3,8 @@
 _Last updated: 2026-12-23, Phase 8 session (PRs #9 and #10 merged into `main`; Phase 8 PR open)._
 
 ## Current phase
-**Phase 8: Sign-off and tape-out package: complete, PR open for review** (branch `phase8-tapeout-package`).
-Release `v1.0-ihp-tapeout-ready` published (GDS, netlists, SDC, SPEF, reports). Checklist, pinout, bring-up plan:
+**Phase 8: Sign-off and tape-out package: work complete, PR open; release NOT yet published** (branch `phase8-tapeout-package`).
+The release files are packaged and checked; the owner must publish them (blocker B4). Checklist, pinout, bring-up plan:
 `docs/08-tapeout-readiness.md`. Laid out and checked, **not fabricated**. Open design gaps: power (D13), slow corner (D17),
 stand-alone boot (D21).
 
@@ -63,7 +63,7 @@ stand-alone boot (D21).
   `scripts/package_release.sh`; README rewritten (Croc's kept as `docs/croc-README.md`); ADR 0012.
 
 ## Next
-Owner reviews D20-D21 and merges the Phase 8 PR; then Phase 9, the GF180 port (read only its brief section). Not scheduled yet: a **second IHP
+Owner reviews D20-D21, merges the Phase 8 PR and publishes the release (B4); then Phase 9, the GF180 port (read only its brief section). Not scheduled yet: a **second IHP
 layout run** carrying D13 (clock gating), D17 (slow corner) and D21 (boot) together; start it by fixing
 `setDefaultParasitics` (ADR 0012 item 7). To rebuild the v1.0 layout: `cd openroad && ./run_backend.sh --all` (≈ 2.5 h), `cd klayout &&
 ./run_finishing.sh --gds --seal --fill --gap-fill` (active fill needs ~13 GB of RAM: run it alone), then
@@ -71,6 +71,12 @@ layout run** carrying D13 (clock gating), D17 (slow corner) and D21 (boot) toget
 `scripts/sim_routed.sh helloworld test/test_wsh_se test/test_wsh_vad`, `scripts/power_routed.sh`, `scripts/package_release.sh`.
 
 ## Blockers
+**B4: the GitHub Release is not published (open, owner action).** Cloud sessions get HTTP 403 "Creating, editing, or deleting
+releases is not permitted for this session type", so neither the release nor its tag exists. To close: after merging the Phase 8 PR, on GitHub
+choose Releases → Draft a new release, new tag `v1.0-ihp-tapeout-ready` on `main`, paste `docs/release-notes-v1.0.md`, attach the 8 files that
+`scripts/package_release.sh` made (sent to the owner on 2026-12-23), publish. If the files are lost, rebuild the layout from the tag; the
+checksums may then differ, so repeat the sign-off.
+
 **B1 (routing hotspot): resolved 2026-12-19** by pin-access padding (ADR 0011 item 9); detailed routing 0 violations.
 
 **B2: metal density in the logic column: resolved 2026-12-20** by gap fill (ADR 0011 item 11): Metal1-4 at
@@ -148,7 +154,7 @@ OOM-killed and are not yet run.
 | 5 (cont., 2026-12-19) | 7 | Padding fixed B1 (0 violations); wire-RC calibration fixed −6.6 ns → +0.28 ns post-route; DRC density (B2) and LVS (B3) open |
 | 5 (cont., 2026-12-20) | 7 | LVS match (B3); gap fill + resumable DRC: full DRC 0 required-rule markers (B2); PR opened |
 | 6 (2026-12-20 to 22) | CI | Watchdog gate-level test, download retries, backend job limit: all 9 GitHub checks pass (PR #10) |
-| 7 (2026-12-23) | 8 | Sign-off repeated on the released GDS, post-layout power, IR drop, checklist, pinout, release v1.0; found D21 |
+| 7 (2026-12-23) | 8 | Sign-off repeated on the released GDS, post-layout power, IR drop, checklist, pinout, release v1.0 packaged (publishing blocked, B4); found D21 |
 
 ## Phase 2 test status
 | Check | Result |

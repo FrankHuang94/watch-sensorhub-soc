@@ -12,12 +12,12 @@ The repository is also a record of learning chip design: every phase has a plain
 
 *The 2 × 2 mm layout: pads around the edge, two SRAM banks on the left, logic between and beside them.*
 
-> **Status: laid out, checked, released, not fabricated.** The layout passes design-rule and
+> **Status: laid out and checked, not fabricated.** The layout passes design-rule and
 > layout-versus-schematic checks and meets 50 MHz at the typical corner. It misses its power target, needs a JTAG host to boot, and
 > manages about 31 MHz at the worst-case corner. The [readiness checklist](docs/08-tapeout-readiness.md) lists every gap.
 
-**Download the chip:** [release `v1.0-ihp-tapeout-ready`](https://github.com/FrankHuang94/watch-sensorhub-soc/releases/tag/v1.0-ihp-tapeout-ready)
-(GDS, netlist, constraints, reports).
+**Download the chip** (GDS, netlist, constraints, reports): `v1.0-ihp-tapeout-ready` on the
+[releases page](https://github.com/FrankHuang94/watch-sensorhub-soc/releases), once published ([release notes](docs/release-notes-v1.0.md)).
 
 ## How it works
 

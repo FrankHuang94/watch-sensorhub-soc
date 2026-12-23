@@ -35,3 +35,5 @@ problems (slow corner D17, power D13, and stand-alone boot, found while writing 
    39 mW. Sanity check: with one pad per supply the drop rises to 43 mV.
 9. **What the release contains:** GDS, routed and synthesized netlists, SDC, SPEF, reports and the cell licences (all Apache-2.0, so the
    GDS may be redistributed with them). No PDK files, logs with local paths, or tool binaries.
+10. **The owner publishes the release.** Cloud sessions are not allowed to create GitHub releases (HTTP 403). The session prepares the
+   files and `docs/release-notes-v1.0.md`; nothing bypasses that limit.
