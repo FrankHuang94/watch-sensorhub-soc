@@ -6,7 +6,7 @@
 # Firmware on the GF180 chip netlist, driven through its pads: the synthesized flat netlist or the
 # one written after routing (every buffer, hold and clock-tree cell included). Functional, no delays.
 # Usage: gf180/sim_gate.sh <netlist.v> <tag> <test> [test ...]     e.g. test = wsh/test_wsh_se
-#        BUILD=0 reuses the binary. Tests run in parallel, JOBS at a time (default 4).
+#        SAIF=1 builds with switching-activity tracing (gf180/power.sh). BUILD=0 reuses the binary. Tests run in parallel, JOBS at a time (default 4).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 src=$1 tag=$2; shift 2
@@ -45,7 +45,8 @@ PY
   sed -e "s|^../yosys/out/netlist_debug.v\$|$OUT/cells.v\n$PWD/gf180/sim/gf180_cells_sim.sv\n$OUT/netlist.v|" \
       -e 's|^+define+TARGET_NETLIST_YOSYS$|+define+TARGET_NETLIST_YOSYS\n+define+TARGET_NETLIST_ROUTED|' \
       verilator/croc_netlist_yosys.f > "$OUT/sim.f"
-  (cd verilator && verilator -Wno-fatal -Wno-style -Wno-BLKANDNBLK -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC \
+  [[ ${SAIF:-0} == 1 ]] && trace="--trace-saif power_saif.vlt" || trace=""
+  (cd verilator && verilator $trace -Wno-fatal -Wno-style -Wno-BLKANDNBLK -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC \
      -Wno-WIDTHCONCAT -Wno-ASCRANGE --binary -j 4 --timing --autoflush --unroll-count 1 --unroll-stmts 1 \
      --x-assign fast --x-initial fast -O3 --top tb_croc_soc --Mdir "$OUT/obj" -f "$OUT/sim.f") > "$OUT/build.log" 2>&1 ||
      { echo "build failed: $OUT/build.log"; grep -E "%Error|error:" "$OUT/build.log" | head -5; exit 1; }

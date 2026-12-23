@@ -18,6 +18,12 @@
 #include "util.h"
 #include "wsh_hal.h"
 
+#ifndef CLK_MHZ
+#define CLK_MHZ 50u // GF180 (ADR 0013): 10
+#endif
+// SCK half period in cycles for ~1.024 MHz: 24 at 50 MHz (16.28 kHz), 5 at 10 MHz (15.63 kHz)
+#define I2S_HALF ((CLK_MHZ * 1000u + 1024u) / 2048u)
+
 #ifndef WINDOW_MS
 #define WINDOW_MS 20u // one IMU period, two PPG periods, 325 audio samples
 #endif
@@ -56,10 +62,10 @@ int main() {
 #if SCENARIO >= 3
     wsh_pins_enable(WSH_PINS_SPI | WSH_PINS_I2S);
     wsh_vad_start(0x10002000u, 8192u, 1, 0);
-    wsh_i2s_init(23, 1, 0); // SCK = 50 MHz / 48 = 1.04 MHz, fs = 16.28 kHz
+    wsh_i2s_init(I2S_HALF - 1, 1, 0);
     wsh_i2s_enable(1);
 #endif
-    wsh_aon_init(49999, 19, 9); // 1 ms base tick at 50 MHz; IMU every 20 ms, PPG every 10 ms
+    wsh_aon_init(CLK_MHZ * 1000 - 1, 19, 9); // 1 ms base tick; IMU every 20 ms, PPG every 10 ms
     WSH_AON_CMP    = WINDOW_MS;
     WSH_AON_IRQ_EN = WSH_AON_IRQ_EN_CMP_MASK;
     set_interrupt_enable(1, WSH_IRQ_AON);
