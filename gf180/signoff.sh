@@ -15,6 +15,8 @@ mkdir -p "$OUT"; rc=0
 F=$RUN/final
 [[ -f $F/metrics.json ]] || { echo "run $tag has no final/: not finished"; exit 1; }
 gds=$(ls "$F"/klayout_gds/*.gds 2>/dev/null || ls "$F"/gds/*.gds); gds=$(head -1 <<< "$gds")
+sha256sum "$gds" > "$OUT/gds.sha256"
+exec > >(tee "$OUT/summary.txt")
 
 python3 - "$F/metrics.json" <<'PY' || rc=1
 import json, sys
@@ -50,4 +52,5 @@ if [[ ${2:-} != --no-precheck ]]; then
   if [[ $? == 0 ]]; then echo "PASS    wafer.space precheck (1x1, chip-on-board)"; else
     echo "FAIL    wafer.space precheck: $OUT/precheck.log"; grep -E "\[E\]" -A3 "$OUT/precheck.log" | head -12; rc=1; fi
 fi
+[[ $rc == 0 && ${2:-} != --no-precheck ]] && echo "SIGN-OFF PASS" || echo "SIGN-OFF INCOMPLETE OR FAILED"
 exit $rc
