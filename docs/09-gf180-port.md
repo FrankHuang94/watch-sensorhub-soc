@@ -64,6 +64,9 @@ synthesis script, so both technologies start from the same recipe family.
 - **A memory clock out of spec, found by reading a warning.** The clock-tree tool hung four SRAMs on each clock buffer. Setup and hold passed,
   but the clock edge at the SRAMs took 4.1 ns against the macro's 3.18 ns limit. Beyond that limit the foundry's timing numbers mean nothing.
   We stopped a route already under way, allowed at most two SRAMs per buffer and a stronger buffer: 2.2 ns.
+- **The same problem at the pads.** 51 pad inputs saw edges of up to 2.0 ns; the pad library stops at 1 ns. A small step added to the flow
+  (`gf180/pad_drivers.tcl`) strengthens the buffers in front of the pads, then reloads the design to check: 0.67 ns at worst. The reload matters,
+  because the tool kept old timing for some of the cells it had just swapped.
 - **Limits meant for 5 V.** The flow's default limits (0.2 pF, 3 ns) suit the cells at 5 V. At 3.0 V nearly every net broke them,
   and the tool added 18,000 repeaters that made the chip slower. Limits set for 3.3 V: 6,000.
 - **Delay cells used as buffers.** With all cells allowed, repair chose 4,725 deliberately slow delay cells as ordinary buffers. They are now excluded.
