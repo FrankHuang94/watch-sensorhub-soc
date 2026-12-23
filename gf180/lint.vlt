@@ -1,0 +1,11 @@
+// Copyright 2026 WSH-1 contributors
+// Solderpad Hardware License, Version 0.51, see LICENSE for details.
+// SPDX-License-Identifier: SHL-0.51
+`verilator_config
+// One file per technology cell family, as in ihp13/ and rtl/tech_cells_generic/
+lint_off -rule DECLFILENAME -file "*/gf180/tc_clk.sv"
+lint_off -rule DECLFILENAME -file "*/gf180/tc_sram_impl.sv"
+// Output-only and unused pads: the pad cell's receiver output Y is meant to stay open
+lint_off -rule PINCONNECTEMPTY -file "*/gf180/croc_chip.sv"
+// The generic wrapper's macro-configuration input; the foundry SRAM has no such pins
+lint_off -rule UNUSEDSIGNAL -file "*/gf180/tc_sram_impl.sv" -match "*'impl_i'*"
