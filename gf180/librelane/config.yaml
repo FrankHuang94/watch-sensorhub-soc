@@ -11,6 +11,9 @@ meta:
   substituting_steps:
     KLayout.Render: null
     +KLayout.SealRing: KLayout.Render
+    # our own steps (gf180/librelane/plugin); each one is inserted right after the step named on the left
+    +OpenROAD.ResizerTimingPostCTS: WSH.PadDrivers
+    +WSH.PadDrivers: WSH.CheckPadDrivers
 
 DESIGN_NAME: croc_chip
 VERILOG_FILES: [dir::netlist.v]

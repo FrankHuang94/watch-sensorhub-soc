@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tag=${1:?run tag}; shift
 export PDK_ROOT=${PDK_ROOT:-/foss/pdks} G=/foss/tools/gf180
-export PATH=$G/venv/bin:$PATH
+export PATH=$G/venv/bin:$PATH PYTHONPATH=$PWD/gf180/librelane/plugin
 D=$PWD/build/gf180/ll
 mkdir -p "$D"
 ln -sfn "$PWD/gf180/librelane" "$D/cfg"
