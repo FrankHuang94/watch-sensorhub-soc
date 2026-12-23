@@ -1,0 +1,6 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+
+set_driving_cell gf180mcu_fd_sc_mcu7t5v0__buf_2
+set_load 0.030

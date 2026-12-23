@@ -1,0 +1,106 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# WSH-1 on GF180MCU with LibreLane: netlist from gf180/run_synthesis.sh to signed-off GDS.
+# Based on wafer.space's project template; run with gf180/run_layout.sh (which makes the ws/, cfg/
+# and netlist.v links that dir:: refers to). Choices are explained in docs/adr/0013.
+meta:
+  version: 3
+  flow: Chip
+  substituting_steps:
+    KLayout.Render: null
+    +KLayout.SealRing: KLayout.Render
+
+DESIGN_NAME: croc_chip
+VERILOG_FILES: [dir::netlist.v]
+SYNTH_ELABORATE_ONLY: true          # the netlist is already mapped
+RUN_LINTER: false                   # linted as RTL (gf180/lint.sh); a netlist takes minutes
+VDD_NETS: [VDD]
+GND_NETS: [VSS]
+PRIMARY_GDSII_STREAMOUT_TOOL: klayout
+
+# --- one 3.3 V supply for core, SRAM and I/O (the PDK defaults are for 5 V)
+DEFAULT_CORNER: nom_tt_025C_3v30
+STA_CORNERS: [nom_tt_025C_3v30, nom_ss_125C_3v00, nom_ff_n40C_3v60,
+              min_tt_025C_3v30, min_ss_125C_3v00, min_ff_n40C_3v60,
+              max_tt_025C_3v30, max_ss_125C_3v00, max_ff_n40C_3v60]
+CELL_LIBS:
+  "*_tt_025C_3v30": [pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib]
+  "*_ss_125C_3v00": [pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_3v00.lib]
+  "*_ff_n40C_3v60": [pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_3v60.lib]
+
+# --- clocks and constraints
+CLOCK_PORT: clk_i
+CLOCK_NET: pad_clk_i/Y
+CLOCK_PERIOD: 80                    # 12.5 MHz, met at every corner
+PNR_SDC_FILE: dir::cfg/croc_chip.sdc
+SIGNOFF_SDC_FILE: dir::cfg/croc_chip.sdc
+FALLBACK_SDC: dir::cfg/croc_chip.sdc
+RSZ_CORNERS: [max_ss_125C_3v00, min_ff_n40C_3v60, nom_tt_025C_3v30]
+CTS_CORNERS: [max_ss_125C_3v00, min_ff_n40C_3v60, nom_tt_025C_3v30]
+PL_RESIZER_HOLD_SLACK_MARGIN: 0.35
+GRT_RESIZER_HOLD_SLACK_MARGIN: 0.3
+
+# --- placement and routing
+PL_TARGET_DENSITY_PCT: 72
+PL_MAX_DISPLACEMENT_Y: 200
+GRT_ALLOW_CONGESTION: true
+DRT_ANTENNA_REPAIR_ITERS: 10
+DRT_ANTENNA_REPAIR_MARGIN: 10
+IGNORE_DISCONNECTED_MODULES: [gf180mcu_fd_io__bi_24t, gf180mcu_ws_ip__qrcode_id,
+  gf180mcu_ws_ip__shuttle_id, gf180mcu_ws_ip__project_id, gf180mcu_ws_ip__marker]
+
+# --- power grid (as the template: 25 um core ring, 5 um straps every 75 um)
+PDN_CFG: dir::cfg/pdn_cfg.tcl
+PDN_ENABLE_PINS: false
+PDN_VWIDTH: 5
+PDN_HWIDTH: 5
+PDN_VSPACING: 1
+PDN_HSPACING: 1
+PDN_VPITCH: 75
+PDN_HPITCH: 75
+PDN_CORE_RING: true
+PDN_CORE_RING_VWIDTH: 25
+PDN_CORE_RING_HWIDTH: 25
+PDN_CORE_RING_CONNECT_TO_PADS: true
+PDN_CORE_VERTICAL_LAYER: Metal4
+PDN_CORE_HORIZONTAL_LAYER: Metal3
+PDN_CORE_RING_CONNECT_TO_PAD_LAYERS: [Metal2]
+PDN_MACRO_CONNECTIONS: ["pad_.* VDD VSS DVDD DVSS"]
+
+# --- sign-off (as the template; wafer.space does not require a clean Magic DRC)
+ERROR_ON_MAGIC_DRC: false
+MAGIC_GDS_FLATGLOB:
+  - "*_CDNS_*"
+  - "*$$*"
+  - "M1_N*"
+  - "M1_P*"
+  - "M2_M1*"
+  - "M3_M2*"
+  - "nmos_5p0*"
+  - "nmos_1p2*"
+  - "pmos_5p0*"
+  - "pmos_1p2*"
+  - "via1_*"
+  - "ypass_gate*"
+  - "G_ring_*"
+  - "dcap_103*"
+  - "din_*"
+  - "mux821_*"
+  - "rdummy_*"
+  - "pmoscap_*"
+  - "xdec_*"
+  - "ypredec*"
+  - "xpredec*"
+  - "prexdec_*"
+  - "xdec8_*"
+  - "xdec16_*"
+  - "xdec32_*"
+  - "sa_*"
+MAGIC_EXT_UNIQUE: notopports        # several power pads per supply
+KLAYOUT_FILLER_OPTIONS: {Metal2_ignore_active: true}
+KLAYOUT_DRC_THREADS: 1
+KLAYOUT_DRC_OPTIONS: {decks: "all,-antenna,-density,-cup", variant: "ref::$PDK", workers: 4}
+KLAYOUT_DENSITY_OPTIONS: {decks: density, variant: "ref::$PDK", workers: 4}
+KLAYOUT_ANTENNA_OPTIONS: {decks: antenna, variant: "ref::$PDK", workers: 4}

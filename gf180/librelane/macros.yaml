@@ -1,0 +1,81 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Hard macros: wafer.space's four ID cells at their fixed places, and 16 KiB of SRAM.
+MACROS:
+  gf180mcu_ws_ip__qrcode_id:
+    gds: [dir::ws/ip/gf180mcu_ws_ip__qrcode_id/gds/gf180mcu_ws_ip__qrcode_id.gds]
+    lef: [dir::ws/ip/gf180mcu_ws_ip__qrcode_id/lef/gf180mcu_ws_ip__qrcode_id.lef]
+    vh: [dir::ws/ip/gf180mcu_ws_ip__qrcode_id/vh/gf180mcu_ws_ip__qrcode_id.v]
+    lib:
+      "*": [dir::ws/ip/gf180mcu_ws_ip__qrcode_id/lib/gf180mcu_ws_ip__qrcode_id.lib]
+    instances:
+      qrcode_id: {location: [26, 26], orientation: N}
+  gf180mcu_ws_ip__shuttle_id:
+    gds: [dir::ws/ip/gf180mcu_ws_ip__shuttle_id/gds/gf180mcu_ws_ip__shuttle_id.gds]
+    lef: [dir::ws/ip/gf180mcu_ws_ip__shuttle_id/lef/gf180mcu_ws_ip__shuttle_id.lef]
+    vh: [dir::ws/ip/gf180mcu_ws_ip__shuttle_id/vh/gf180mcu_ws_ip__shuttle_id.v]
+    lib:
+      "*": [dir::ws/ip/gf180mcu_ws_ip__shuttle_id/lib/gf180mcu_ws_ip__shuttle_id.lib]
+    instances:
+      shuttle_id: {location: [26, 175.6], orientation: E}
+  gf180mcu_ws_ip__project_id:
+    gds: [dir::ws/ip/gf180mcu_ws_ip__project_id/gds/gf180mcu_ws_ip__project_id.gds]
+    lef: [dir::ws/ip/gf180mcu_ws_ip__project_id/lef/gf180mcu_ws_ip__project_id.lef]
+    vh: [dir::ws/ip/gf180mcu_ws_ip__project_id/vh/gf180mcu_ws_ip__project_id.v]
+    lib:
+      "*": [dir::ws/ip/gf180mcu_ws_ip__project_id/lib/gf180mcu_ws_ip__project_id.lib]
+    instances:
+      project_id: {location: [175.6, 26], orientation: N}
+  gf180mcu_ws_ip__marker:
+    gds: [dir::ws/ip/gf180mcu_ws_ip__marker/gds/gf180mcu_ws_ip__marker.gds]
+    lef: [dir::ws/ip/gf180mcu_ws_ip__marker/lef/gf180mcu_ws_ip__marker.lef]
+    vh: [dir::ws/ip/gf180mcu_ws_ip__marker/vh/gf180mcu_ws_ip__marker.v]
+    lib:
+      "*": [dir::ws/ip/gf180mcu_ws_ip__marker/lib/gf180mcu_ws_ip__marker.lib]
+    instances:
+      marker: {location: ["expr::($DIE_AREA[2] - (245 + 36))", "expr::($DIE_AREA[3] - (245 + 36))"], orientation: N}
+  # bank 0 on the south edge (flipped) and bank 1 on the north edge, pins facing the logic between
+  gf180mcu_ocd_ip_sram__sram1024x8m8wm1:
+    gds: [pdk_dir::libs.ref/gf180mcu_ocd_ip_sram/gds/gf180mcu_ocd_ip_sram__sram1024x8m8wm1.gds]
+    lef: [pdk_dir::libs.ref/gf180mcu_ocd_ip_sram/lef/gf180mcu_ocd_ip_sram__sram1024x8m8wm1.lef]
+    vh: [pdk_dir::libs.ref/gf180mcu_ocd_ip_sram/verilog/gf180mcu_ocd_ip_sram__sram1024x8m8wm1__blackbox_pp.v]
+    spice: [pdk_dir::libs.ref/gf180mcu_ocd_ip_sram/spice/gf180mcu_ocd_ip_sram__sram1024x8m8wm1.spice]
+    lib:
+      "*_tt_025C_3v30": [pdk_dir::libs.ref/gf180mcu_ocd_ip_sram/lib/gf180mcu_ocd_ip_sram__sram1024x8m8wm1__tt_025C_3v30.lib]
+      "*_ff_n40C_3v60": [pdk_dir::libs.ref/gf180mcu_ocd_ip_sram/lib/gf180mcu_ocd_ip_sram__sram1024x8m8wm1__ff_n40C_3v60.lib]
+      "*_ss_125C_3v00": [pdk_dir::libs.ref/gf180mcu_ocd_ip_sram/lib/gf180mcu_ocd_ip_sram__sram1024x8m8wm1__ss_125C_3v00.lib]
+    instances:
+      "i_croc_soc.i_croc.gen_sram_bank[0].i_sram.gen_1024x8.gen_row[0].gen_byte[0].i_cut":
+        {location: [452.00, 452.00], orientation: FS}
+      "i_croc_soc.i_croc.gen_sram_bank[0].i_sram.gen_1024x8.gen_row[0].gen_byte[1].i_cut":
+        {location: [765.60, 452.00], orientation: FS}
+      "i_croc_soc.i_croc.gen_sram_bank[0].i_sram.gen_1024x8.gen_row[0].gen_byte[2].i_cut":
+        {location: [1079.20, 452.00], orientation: FS}
+      "i_croc_soc.i_croc.gen_sram_bank[0].i_sram.gen_1024x8.gen_row[0].gen_byte[3].i_cut":
+        {location: [1392.80, 452.00], orientation: FS}
+      "i_croc_soc.i_croc.gen_sram_bank[0].i_sram.gen_1024x8.gen_row[1].gen_byte[0].i_cut":
+        {location: [1706.40, 452.00], orientation: FS}
+      "i_croc_soc.i_croc.gen_sram_bank[0].i_sram.gen_1024x8.gen_row[1].gen_byte[1].i_cut":
+        {location: [2020.00, 452.00], orientation: FS}
+      "i_croc_soc.i_croc.gen_sram_bank[0].i_sram.gen_1024x8.gen_row[1].gen_byte[2].i_cut":
+        {location: [2333.60, 452.00], orientation: FS}
+      "i_croc_soc.i_croc.gen_sram_bank[0].i_sram.gen_1024x8.gen_row[1].gen_byte[3].i_cut":
+        {location: [2647.20, 452.00], orientation: FS}
+      "i_croc_soc.i_croc.gen_sram_bank[1].i_sram.gen_1024x8.gen_row[0].gen_byte[0].i_cut":
+        {location: [452.00, 1563.19], orientation: N}
+      "i_croc_soc.i_croc.gen_sram_bank[1].i_sram.gen_1024x8.gen_row[0].gen_byte[1].i_cut":
+        {location: [765.60, 1563.19], orientation: N}
+      "i_croc_soc.i_croc.gen_sram_bank[1].i_sram.gen_1024x8.gen_row[0].gen_byte[2].i_cut":
+        {location: [1079.20, 1563.19], orientation: N}
+      "i_croc_soc.i_croc.gen_sram_bank[1].i_sram.gen_1024x8.gen_row[0].gen_byte[3].i_cut":
+        {location: [1392.80, 1563.19], orientation: N}
+      "i_croc_soc.i_croc.gen_sram_bank[1].i_sram.gen_1024x8.gen_row[1].gen_byte[0].i_cut":
+        {location: [1706.40, 1563.19], orientation: N}
+      "i_croc_soc.i_croc.gen_sram_bank[1].i_sram.gen_1024x8.gen_row[1].gen_byte[1].i_cut":
+        {location: [2020.00, 1563.19], orientation: N}
+      "i_croc_soc.i_croc.gen_sram_bank[1].i_sram.gen_1024x8.gen_row[1].gen_byte[2].i_cut":
+        {location: [2333.60, 1563.19], orientation: N}
+      "i_croc_soc.i_croc.gen_sram_bank[1].i_sram.gen_1024x8.gen_row[1].gen_byte[3].i_cut":
+        {location: [2647.20, 1563.19], orientation: N}

@@ -30,6 +30,10 @@ sources:
     files:
       - ihp13/tc_clk.sv
       - ihp13/tc_sram_impl.sv
+  - target: gf180
+    files:
+      - gf180/tc_clk.sv
+      - gf180/tc_sram_impl.sv
 
   - rtl/croc_pkg.sv
   - rtl/wsh/wsh_regs_pkg.sv   # WSH-1 register map (generated from docs/regmap.yml)
@@ -67,10 +71,14 @@ sources:
       # Level 3
       - rtl/croc_soc.sv
 
-  - target: all(not(fpga), not(netlist_yosys))
+  - target: all(not(fpga), not(netlist_yosys), not(gf180))
     files:
       # Level 0
       - rtl/croc_chip.sv
+
+  - target: all(gf180, not(netlist_yosys))
+    files:
+      - gf180/croc_chip.sv
   
   # netlist for simulation
   - target: netlist_yosys
