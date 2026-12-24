@@ -11,7 +11,7 @@ cd "$(dirname "$0")/.."
 tag=${1:?run tag}; G=/foss/tools/gf180
 RUN=$PWD/build/gf180/ll/runs/$tag OUT=$PWD/build/gf180/signoff
 export PDK_ROOT=${PDK_ROOT:-/foss/pdks} PATH=$G/venv/bin:$PATH
-mkdir -p "$OUT"; rc=0
+mkdir -p "$OUT/precheck"; rc=0
 F=$RUN/final
 [[ -f $F/metrics.json ]] || { echo "run $tag has no final/: not finished"; exit 1; }
 gds=$F/gds/croc_chip.gds   # filled and sealed; klayout_gds/ and mag_gds/ are the stream-outs before that

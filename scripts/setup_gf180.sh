@@ -47,7 +47,8 @@ dpkg -s libglu1-mesa tcl-tclreadline libtk8.6 tk8.6 > /dev/null 2>&1 || {
   apt-get update -qq; apt-get install -y -qq --no-install-recommends libglu1-mesa tcl-tclreadline tk8.6 libtk8.6; } > /dev/null
 
 [[ -x $G/venv/bin/librelane ]] || python3 -m venv "$G/venv"
-"$G/venv/bin/pip" install -q --disable-pip-version-check "librelane[tools]==$LL_VERSION" || bad=1
+"$G/venv/bin/pip" install -q --disable-pip-version-check "librelane[tools]==$LL_VERSION" qrcode==8.3.1 pillow==13.0.0 ||  # last two: for the precheck
+  bad=1
 
 for c in $PDK_PRECHECK $PDK_COMMIT; do    # the last one enabled becomes the default
   [[ -d $PDK_ROOT/ciel/gf180mcu/versions/$c/gf180mcuD/libs.ref/gf180mcu_fd_ip_sram ]] && continue
