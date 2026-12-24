@@ -13,8 +13,8 @@ Details, comparison with IHP and what broke on the way: `docs/09-gf180-port.md`.
 ## What passes, on this exact GDS
 | Check | Result |
 |---|---|
-| Full design rules (KLayout, foundry deck), antenna, density | TBD_DRC |
-| Layout versus schematic (Netgen; SRAM and pads as foundry blocks) | TBD_LVS |
+| Full design rules (KLayout, foundry deck), antenna, density | 0 violations |
+| Layout versus schematic (Netgen; standard cells, SRAMs and pads as foundry blocks) | match: 80,772 cell instances, 79,809 nets |
 | wafer.space precheck, chip-on-board | TBD_PRECHECK |
 | Timing after routing, extracted wires, 9 corners | 10 MHz: +2.16 ns setup, +0.35 ns hold, worst case |
 | Edges and loads against the foundry's library limits | 0 violations |

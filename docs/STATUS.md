@@ -139,7 +139,7 @@ OOM-killed and are not yet run.
 | Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) | (no P&R) | (no P&R) | (no P&R) | 58.0 % incl. SRAM macros (density 0.55, +4.5 % padding) | - | 75 % incl. SRAM (47 % outside it) |
 | Setup WNS / hold WS (post-route, 100 MHz) | 0.00 / +0.10 ns | (WSH target 50 MHz) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | post-synth @50 MHz: +0.555 (clk_sys +6.72) / +0.050 after hold repair (raw −0.160) | **post-route (OpenRCX) @50 MHz: +0.28 ns tt / +0.02 ns ff hold, TNS 0**; SS corner −12.0 ns | same, re-run: +0.28 / +0.02 ns; true slow corner −12.02 ns | **@10 MHz, worst of 9 corners: +2.16 / +0.35 ns** |
 | Power (OpenROAD default activity) | 23.8 mW @100 MHz | targets S1/S2/S3 ≤ 1.5/2.0/3.0 mW @50 MHz | - | - | - | CPU asleep 99.12 % of the demo | SAIF, pre-layout: S1 4.80, S2 6.58, S3 7.58 mW @50 MHz | - | **post-layout, SAIF: S1 5.97, S2 8.09, S3 9.25 mW**; static IR drop 7.6 + 6.1 mV | SAIF, post-layout: S1 24.4, S2 33.2, S3 37.3 mW @10 MHz; IR drop 3.9 + 4.1 mV |
-| DRC minimal | 0 | - | - | - | - | - | - | route 0; **full DRC 0 required-rule markers** (873 recommended `Pad.*R` waived); **LVS match** | **LVS match on the released GDS** (fill + seal ring) | TBD_DRC_LVS |
+| DRC minimal | 0 | - | - | - | - | - | - | route 0; **full DRC 0 required-rule markers** (873 recommended `Pad.*R` waived); **LVS match** | **LVS match on the released GDS** (fill + seal ring) | **full KLayout DRC 0; LVS match** (cell level) |
 | Step error walk/run | - | −0.42 … 0 % | - | RTL = model (bit-exact) | - | SoC = model (end to end) | gate-level SE test PASS | - | - | - |
 | False steps at rest | - | 0 /min | - | RTL = model | - | - | - | - | - | - |
 | BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model | - | SoC = model (end to end) | gate-level SE test PASS | - | - | - |
@@ -246,9 +246,9 @@ Final run `f6` = run `f4` up to post-CTS repair, then from `WSH.PadDrivers` on w
 | Timing with extracted wires, 9 corners, 10 MHz | PASS: setup +2.16 ns, hold +0.35 ns |
 | Library limits (`gf180/check_limits.tcl`), clock crossings (`gf180/check_cdc.tcl`), 3 corners | PASS |
 | KLayout antenna, density; KLayout/Magic layout comparison | PASS: 0 / 0 / 0 |
-| Full KLayout DRC | TBD_DRC |
-| LVS (Netgen) | TBD_LVS |
-| Released GDS = checked layout + fill + seal ring (`gf180/gds_diff.py`) | TBD_DIFF |
+| Full KLayout DRC | PASS: 0 violations, 162 of 162 rule groups completed, on the released GDS (same SHA-256) |
+| LVS (Netgen) | PASS: 80,772 instances, 79,809 nets, circuits match uniquely; library cells, SRAMs and pads are black boxes |
+| Released GDS = checked layout + fill + seal ring (`gf180/gds_diff.py`) | PASS |
 | wafer.space precheck | TBD_PRECHECK |
 | Firmware on the synthesized / routed gates (`gf180/sim_gate.sh`) | PASS 11/11 / PASS 12/12; `test_wsh_wdt` on the routed chip not possible (testbench cannot see its end) |
 | Power (`gf180/power.sh`, 97.8 % of pins annotated) | 24.4 / 33.2 / 37.3 mW |

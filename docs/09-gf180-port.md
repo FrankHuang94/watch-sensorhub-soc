@@ -24,8 +24,8 @@ Terms used below:
 | Setup at 10 MHz, extracted wires, 9 corners | **+2.16 ns** worst (slow, hot, thick wires), +38.3 ns typical | `gf180/signoff.sh` |
 | Hold, same corners | **+0.35 ns** worst (fast, cold) | same |
 | Edges and loads against the foundry's library limits | 0 violations at 3 corners | `gf180/check_limits.tcl` |
-| Full design rules (KLayout, foundry deck) | TBD_DRC | same |
-| Layout versus schematic (Netgen) | TBD_LVS | same |
+| Full design rules (KLayout, foundry deck) | **0 violations**, all 162 rule groups, on the released file | same |
+| Layout versus schematic (Netgen) | **match**: 80,772 cell instances, 79,809 nets. Library cells, SRAMs and pads count as foundry blocks: every wire between them is compared, not the transistors inside | same |
 | wafer.space precheck | TBD_PRECHECK | same |
 | Firmware on the routed gates | **12 of 12** tests pass; the watchdog test cannot end on a routed chip (see below) and passes on the synthesized gates | `gf180/sim_gate.sh` |
 | Power, extracted wires, typical | 24.4 / 33.2 / 37.3 mW (idle / sensing / listening) | `gf180/power.sh` |
@@ -140,6 +140,6 @@ All of the design, firmware, test benches and golden models, and the synthesis r
 that each exist because a tool or a library surprised us. Expect the next port to spend its time in the same place: after synthesis.
 
 **What do these checks not cover?**
-LVS compares standard cells and wiring but treats the SRAM and pads as the foundry's closed boxes. The chip has never been simulated with real delays, only checked by
+LVS checks every wire between cells but takes the foundry's cells, SRAMs and pads as closed boxes (the IHP check went down to the transistors of the standard cells). The chip has never been simulated with real delays, only checked by
 static timing. The watchdog test ends by resetting the chip, and the testbench can only see that ending through signals that disappear in layout, so on the routed chip it is covered by LVS, not by simulation.
 Nothing here replaces silicon.

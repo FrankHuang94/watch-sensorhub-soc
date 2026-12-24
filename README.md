@@ -67,7 +67,7 @@ files differ. It is the affordable way to get real silicon, not a better chip ([
 | Die | 2.0 × 2.0 mm | 3.93 × 5.12 mm (fixed slot size) |
 | Clock | 50 MHz at the typical corner | 10 MHz at every corner |
 | Power after layout: idle / sensing / listening | 5.97 / 8.09 / 9.25 mW | 24.4 / 33.2 / 37.3 mW |
-| Design rules / layout versus schematic | clean / match | TBD_DRC_LVS |
+| Design rules / layout versus schematic | clean / match | clean / match (cell level) |
 
 ## Reproduce it
 
