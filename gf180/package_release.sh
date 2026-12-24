@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 RUN=build/gf180/ll/runs/${1:?run tag}; V=${2:-v1.1}
 N=wsh1_gf180_$V OUT=build/gf180/release SO=build/gf180/signoff F=$RUN/final
 G=/foss/tools/gf180
-gds=$(ls "$F"/klayout_gds/*.gds 2>/dev/null || ls "$F"/gds/*.gds); gds=$(head -1 <<< "$gds")
+gds=$F/gds/croc_chip.gds
 grep -q "$(sha256sum < "$gds" | cut -d' ' -f1)" $SO/gds.sha256 || { echo "signoff.sh ran on another GDS"; exit 1; }
 grep -q "^SIGN-OFF PASS" $SO/summary.txt || { echo "sign-off did not pass: $SO/summary.txt"; exit 1; }
 rm -rf "$OUT"; mkdir -p "$OUT/reports"/{signoff,timing,power,drc,lvs,precheck} "$OUT/licenses"

@@ -14,13 +14,16 @@ export PDK_ROOT=${PDK_ROOT:-/foss/pdks} PATH=$G/venv/bin:$PATH
 mkdir -p "$OUT"; rc=0
 F=$RUN/final
 [[ -f $F/metrics.json ]] || { echo "run $tag has no final/: not finished"; exit 1; }
-gds=$(ls "$F"/klayout_gds/*.gds 2>/dev/null || ls "$F"/gds/*.gds); gds=$(head -1 <<< "$gds")
+gds=$F/gds/croc_chip.gds   # filled and sealed; klayout_gds/ and mag_gds/ are the stream-outs before that
 sha256sum "$gds" > "$OUT/gds.sha256"
 exec > >(tee "$OUT/summary.txt")
 
-python3 - "$F/metrics.json" <<'PY' || rc=1
-import json, sys
+python3 - "$F/metrics.json" "$RUN" <<'PY' || rc=1
+import glob, json, sys
 m = json.load(open(sys.argv[1])); bad = 0
+# the metric reads 0 even when Magic was stopped half-way, so look for its closing line
+logs = sorted(glob.glob(sys.argv[2] + "/*-magic-drc/magic-drc.log"))
+magic_done = bool(logs) and "DRC Checking DONE" in open(logs[-1]).read()
 zero = {"routing DRC (OpenROAD)": "route__drc_errors", "KLayout DRC": "klayout__drc_error__count",
         "KLayout antenna": "klayout__antenna_error__count", "KLayout density": "klayout__density_error__count",
         "LVS (Netgen)": "design__lvs_error__count", "power grid": "design__power_grid_violation__count",
@@ -29,7 +32,7 @@ zero = {"routing DRC (OpenROAD)": "route__drc_errors", "KLayout DRC": "klayout__
 for name, key in zero.items():
     v = m.get(key); ok = v == 0; bad += not ok
     print(f"{'PASS' if ok else 'FAIL' if v is not None else 'NOT RUN':7s} {name}: {v}")
-print(f"INFO    Magic DRC (not required by wafer.space): {m.get('magic__drc_error__count')}")
+print(f"INFO    Magic DRC (not required by wafer.space): {m.get('magic__drc_error__count') if magic_done else 'not completed'}")
 for chk in ("setup", "hold"):
     for c in ("nom_tt_025C_3v30", "max_ss_125C_3v00", "min_ff_n40C_3v60"):
         v = m.get(f"timing__{chk}__ws__corner:{c}"); ok = v is not None and v >= 0; bad += not ok

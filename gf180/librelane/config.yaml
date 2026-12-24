@@ -145,7 +145,8 @@ MAGIC_GDS_FLATGLOB:
   - "sa_*"
 MAGIC_EXT_UNIQUE: notopports        # several power pads per supply
 KLAYOUT_FILLER_OPTIONS: {Metal2_ignore_active: true}
+# two workers: one DRC worker needs up to 5.6 GB and the machine has 16
 KLAYOUT_DRC_THREADS: 1
-KLAYOUT_DRC_OPTIONS: {decks: "all,-antenna,-density,-cup", variant: "ref::$PDK", workers: 4}
-KLAYOUT_DENSITY_OPTIONS: {decks: density, variant: "ref::$PDK", workers: 4}
-KLAYOUT_ANTENNA_OPTIONS: {decks: antenna, variant: "ref::$PDK", workers: 4}
+KLAYOUT_DRC_OPTIONS: {decks: "all,-antenna,-density,-cup", variant: "ref::$PDK", workers: 2}
+KLAYOUT_DENSITY_OPTIONS: {decks: density, variant: "ref::$PDK", workers: 2}
+KLAYOUT_ANTENNA_OPTIONS: {decks: antenna, variant: "ref::$PDK", workers: 2}
