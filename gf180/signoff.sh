@@ -5,7 +5,9 @@
 #
 # Sign-off of a finished gf180/run_layout.sh run: LibreLane's own checks from its metrics, clock
 # crossings and library limits with extracted wires at three corners, and wafer.space's precheck on the final GDS.
-# Usage: gf180/signoff.sh <tag> [--no-precheck]     Reports in build/gf180/signoff. Exit 1 on a failure.
+# The precheck's Magic DRC cannot fail a chip (ERROR_ON_MAGIC_DRC is False there) and takes hours and > 5 GB on this
+# one, so it is skipped unless MAGIC=1.
+# Usage: [MAGIC=1] gf180/signoff.sh <tag> [--no-precheck]     Reports in build/gf180/signoff. Exit 1 on a failure.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 tag=${1:?run tag}; G=/foss/tools/gf180
@@ -61,11 +63,12 @@ for c in "tt_025C_3v30 nom" "ss_125C_3v00 max" "ff_n40C_3v60 min"; do
 done
 
 if [[ ${2:-} != --no-precheck ]]; then
+  [[ ${MAGIC:-0} == 1 ]] && skip="" || skip="--skip Magic.DRC Checker.MagicDRC"
   commit=$(sed -n 's/^PDK_COMMIT ?= //p' $G/precheck/Makefile)
   (cd $G/precheck && PDK_ROOT=$PDK_ROOT/ciel/gf180mcu/versions/$commit PDK=gf180mcuD \
     python3 precheck.py --input "$gds" --slot 1x1 --top croc_chip --cob --dir "$OUT/precheck" \
-    --output "$OUT/croc_chip.precheck.gds") < /dev/null > "$OUT/precheck.log" 2>&1
-  if [[ $? == 0 ]]; then echo "PASS    wafer.space precheck (1x1, chip-on-board)"; else
+    --output "$OUT/croc_chip.precheck.gds" $skip) < /dev/null > "$OUT/precheck.log" 2>&1
+  if [[ $? == 0 ]]; then echo "PASS    wafer.space precheck (1x1, chip-on-board${skip:+; its informational Magic DRC skipped})"; else
     echo "FAIL    wafer.space precheck: $OUT/precheck.log"; grep -E "\[E\]" -A3 "$OUT/precheck.log" | head -12; rc=1; fi
 fi
 [[ $rc == 0 && ${2:-} != --no-precheck ]] && echo "SIGN-OFF PASS" || echo "SIGN-OFF INCOMPLETE OR FAILED"
