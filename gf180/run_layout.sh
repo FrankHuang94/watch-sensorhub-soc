@@ -16,6 +16,6 @@ mkdir -p "$D"
 ln -sfn "$PWD/gf180/librelane" "$D/cfg"
 ln -sfn "${WS_TEMPLATE:-$G/template}" "$D/ws"
 [[ $* == *--last-run* || $* == *--from* ]] || cp "${WSH_SYN_DIR:-build/gf180/syn}/out/croc_flat.v" "$D/netlist.v"
-exec librelane "$D"/cfg/{slot_1x1,macros,config}.yaml --design-dir "$D" --manual-pdk \
+exec librelane "$D"/cfg/{slot_1x1,macros,sram_halo,config}.yaml --design-dir "$D" --manual-pdk \
     --pdk-root "$PDK_ROOT" --pdk gf180mcuD --scl gf180mcu_fd_sc_mcu7t5v0 --pad gf180mcu_fd_io \
     --run-tag "$tag" --condensed "$@"
