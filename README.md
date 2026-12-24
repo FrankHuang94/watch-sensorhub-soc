@@ -57,6 +57,18 @@ flowchart LR
 
 Accuracy is measured on synthetic motion, pulse and audio signals, not on people. (kGE = thousand 2-input NAND gates of area.)
 
+### The same chip on a second process
+
+The design is also laid out for GlobalFoundries' open 180 nm process, in the size of a wafer.space shuttle slot. Only three small technology
+files differ. It is the affordable way to get real silicon, not a better chip ([write-up](docs/09-gf180-port.md)).
+
+| | IHP 130 nm (v1.0) | GF180 (v1.1) |
+|---|---|---|
+| Die | 2.0 × 2.0 mm | 3.93 × 5.12 mm (fixed slot size) |
+| Clock | 50 MHz at the typical corner | 10 MHz at every corner |
+| Power after layout: idle / sensing / listening | 5.97 / 8.09 / 9.25 mW | 24.4 / 33.2 / 37.3 mW |
+| Design rules / layout versus schematic | clean / match | TBD_DRC_LVS |
+
 ## Reproduce it
 
 You need an x86_64 Ubuntu 24.04 machine with 4 cores, 16 GB of RAM and 30 GB of disk. The first command installs every tool.
@@ -78,6 +90,13 @@ scripts/signoff.sh                     # LVS, timing, IR drop, layout comparison
 python3 klayout/scripts/drc_resumable.py klayout/out/croc.gapfilled.gds.gz build/drc   # full DRC, about 7 h
 ```
 
+The GF180 version has its own tools and flow (about 5 GB more disk, 5 h):
+
+```sh
+scripts/setup_gf180.sh && gf180/run_synthesis.sh && gf180/run_layout.sh my_run --skip Magic.DRC
+gf180/signoff.sh my_run                # timing, limits, design rules, LVS, wafer.space precheck
+```
+
 To check the released files instead, download them and run `sha256sum -c SHA256SUMS`.
 
 ## Read about it
@@ -95,6 +114,7 @@ Each write-up explains what was built, the trade-offs with numbers, what broke, 
 | [06](docs/06-synthesis-timing.md) | Area, timing and power |
 | [07](docs/07-physical-design.md) | From gates to layout |
 | [08](docs/08-tapeout-readiness.md) | Sign-off, readiness checklist and bring-up plan ([pinout](docs/08-pinout.md)) |
+| [09](docs/09-gf180-port.md) | The same chip on GlobalFoundries 180 nm |
 
 Reference: [register map](docs/regmap.md) · [verification plan](docs/verification-plan.md) ·
 [decision records](docs/adr) · [project status](docs/STATUS.md) · [Croc's own README](docs/croc-README.md)
@@ -108,6 +128,7 @@ Reference: [register map](docs/regmap.md) · [verification plan](docs/verificati
 | `sw/wsh/`, `sw/test/` | demo firmware and chip-level tests |
 | `tb/cocotb/`, `formal/` | block-level tests and formal proofs |
 | `yosys/`, `openroad/`, `klayout/` | synthesis, layout and finishing |
+| `gf180/` | the GF180 port: technology files, layout, sign-off |
 | `scripts/` | setup, regression, power, sign-off and release scripts |
 
 ## Credits and licence

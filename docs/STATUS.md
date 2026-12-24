@@ -1,12 +1,11 @@
 # WSH-1 status
 
-_Last updated: 2026-12-23, Phase 8 session (PRs #9 and #10 merged into `main`; Phase 8 PR open)._
+_Last updated: 2026-12-24, Phase 9 session (PR #11 merged into `main`; Phase 9 PR open)._
 
 ## Current phase
-**Phase 8: Sign-off and tape-out package: work complete, PR open; release NOT yet published** (branch `phase8-tapeout-package`).
-The release files are packaged and checked; the owner must publish them (blocker B4). Checklist, pinout, bring-up plan:
-`docs/08-tapeout-readiness.md`. Laid out and checked, **not fabricated**. Open design gaps: power (D13), slow corner (D17),
-stand-alone boot (D21).
+**Phase 9: GF180 port for wafer.space: TBD_STATE** (branch `phase9-gf180-port`). Same design on `gf180mcuD`, wafer.space full
+slot 1x1, 10 MHz at every corner. Write-up: `docs/09-gf180-port.md`. Not fabricated, no slot booked. Neither release is published yet
+(v1.0: B4, v1.1: B5; both owner actions). Open design gaps on both chips: power (D13), bus register stage (D17), stand-alone boot (D21).
 
 ## Done
 - Phase 0: native toolchain (IIC-OSIC-TOOLS 2026.09 tool layers), Croc baseline to DRC-clean GDS.
@@ -62,13 +61,16 @@ stand-alone boot (D21).
   `scripts/gds_diff.py`, LVS `scripts/run_lvs.sh --layout`); post-layout power `scripts/power_routed.sh`; release packaging
   `scripts/package_release.sh`; README rewritten (Croc's kept as `docs/croc-README.md`); ADR 0012.
 
+- Phase 9: GF180 port in `gf180/` behind Bender target `gf180`: setup `scripts/setup_gf180.sh`, synthesis, LibreLane layout
+  (`gf180/run_layout.sh`), sign-off (`gf180/signoff.sh`: 9 corners, library limits, crossings, DRC, LVS, GDS comparison, wafer.space precheck),
+  routed-gate firmware (`gf180/sim_gate.sh`), power (`gf180/power.sh`), release packaging; ADR 0013; phase doc `docs/09-gf180-port.md`. No shared RTL changed.
+
 ## Next
-Owner reviews D20-D21, merges the Phase 8 PR and publishes the release (B4); then Phase 9, the GF180 port (read only its brief section). Not scheduled yet: a **second IHP
-layout run** carrying D13 (clock gating), D17 (slow corner) and D21 (boot) together; start it by fixing
-`setDefaultParasitics` (ADR 0012 item 7). To rebuild the v1.0 layout: `cd openroad && ./run_backend.sh --all` (≈ 2.5 h), `cd klayout &&
-./run_finishing.sh --gds --seal --fill --gap-fill` (active fill needs ~13 GB of RAM: run it alone), then
-`klayout/scripts/drc_resumable.py out/croc.gapfilled.gds.gz <run_dir>` (≈ 7 h, resumable), `scripts/signoff.sh`,
-`scripts/sim_routed.sh helloworld test/test_wsh_se test/test_wsh_vad`, `scripts/power_routed.sh`, `scripts/package_release.sh`.
+All phases in the brief are done once the Phase 9 PR is merged and both releases are published. Proposed next step, not in the brief: a **second
+version of the design** with boot (D21), clock gating (D13) and the bus register stage (D17), then one new layout per process. For IHP, start by fixing
+`setDefaultParasitics` (ADR 0012 item 7). To rebuild v1.0 see `docs/08-tapeout-readiness.md`; to rebuild v1.1: `scripts/setup_gf180.sh`,
+`gf180/run_synthesis.sh`, `gf180/run_layout.sh <tag> --skip Magic.DRC` (≈ 4 h), `gf180/signoff.sh <tag>` (≈ 2 h), `gf180/sim_gate.sh`, `gf180/power.sh <tag>`,
+`gf180/package_release.sh <tag>`. Run the design-rule checks with nothing else on the machine (up to 5.6 GB per worker).
 
 ## Blockers
 **B4: the GitHub Release is not published (open, owner action).** Cloud sessions get HTTP 403 "Creating, editing, or deleting
@@ -76,6 +78,9 @@ releases is not permitted for this session type", so neither the release nor its
 choose Releases → Draft a new release, new tag `v1.0-ihp-tapeout-ready` on `main`, paste `docs/release-notes-v1.0.md`, attach the 8 files that
 `scripts/package_release.sh` made (sent to the owner on 2026-12-23), publish. If the files are lost, rebuild the layout from the tag; the
 checksums may then differ, so repeat the sign-off.
+
+**B5: the v1.1 GF180 release is not published (open, owner action),** for the same reason as B4. Tag `v1.1-gf180-tapeout-ready` on `main`, text
+`docs/release-notes-v1.1.md`, files from `gf180/package_release.sh` (sent to the owner on 2026-12-24).
 
 **B1 (routing hotspot): resolved 2026-12-19** by pin-access padding (ADR 0011 item 9); detailed routing 0 violations.
 
@@ -112,6 +117,9 @@ OOM-killed and are not yet run.
 | D18 | **Chosen (owner: "close B2 and B3 first"):** gap fill, i.e. our own Metal1-4 fill pieces (1-5 µm, Manhattan, 5 nm grid, ≤ 38 % per tile) between IHP's fill grid, instead of re-placing at lower density or `density_fill`; recommended-rule DRC markers (`Pad.*R`, 873) waived as Croc's unchanged pad ring | ADR 0011 items 10-11 | tape-out readiness: a custom fill script, not IHP's |
 | D19 | **Chosen:** patch a copy of IHP's LVS deck to skip RF-MOS mapping (no RF devices here); LVS scope = all standard cells and wiring, SRAM and pad instances compared as foundry IP (pins only), 4-bit flip-flops flattened | ADR 0011 item 10 | sign-off method and scope |
 | D20 | Release this layout as `v1.0-ihp-tapeout-ready` with three known gaps (power, slow corner, boot), listed first, instead of waiting for a second layout; bundle their fixes into one later layout run | ADR 0012 items 1-2 | what the release claims; schedule |
+| D22 | GF180 slot: wafer.space **full slot 1x1** ($8,000 at Run 3 prices, Run 3 closed, no next run announced on 2026-12-23), not the quarter slot in the brief: 16 KiB of SRAM alone is 6.7 mm² | ADR 0013 item 1 | cost |
+| D23 | GF180 memory: 32 of the foundry's own SRAM macros instead of the 2.7× denser community macro that is only partially silicon-verified | ADR 0013 item 2 | risk vs area |
+| D24 | GF180 clock: 10 MHz met at all 9 corners, instead of 50 MHz at the typical corner; microphone at 15.6 kHz | ADR 0013 item 4 | performance |
 | D21 | **New gap: no stand-alone boot.** The CPU waits in the boot ROM for a JTAG host after power-up and after a watchdog reset. Proposal: restart from SRAM after a watchdog reset (sticky reset-cause bit), and boot from SPI flash on a strap | ADR 0012 item 5, readiness gap G3 | product behaviour; RTL change |
 | D12 | CI runs quick cocotb suites + one SoC test (< 10 min); full suites, hub demo and Croc tests only in `scripts/regress.sh` | ADR 0009 item 6 | CI scope |
 | D10 | VAD ring: configuration latched when RING_EN goes 0→1; overflow drops one word (+BUS_ERR) and keeps running, a bus error stops the ring; partial word discarded on stop; firmware stops the ring before gating `clk_vad` | ADR 0008 items 4, 6, 7 | bus-master policy |
@@ -124,21 +132,21 @@ OOM-killed and are not yet run.
 - OpenROAD scripts hard-code `set_thread_count 8` (VM has 4 vCPU); left unmodified.
 
 ## Metrics trend
-| Metric | Phase 0 (Croc) | Phase 1 (models) | Phase 2 (peripherals) | Phase 3 (signal engine) | Phase 4 (VAD) | Phase 5 (firmware) | Phase 6 (synthesis) | Phase 7 (layout) | Phase 8 (sign-off) |
-|---|---|---|---|---|---|---|---|---|---|
-| Std-cell area (synth) | 57.5 kGE | budget: +50 kGE WSH (cap 60) + 3.4 kGE M ext | 73.7 kGE (peripherals 12.7, M ext 3.4) | 111.0 kGE (WSH 50.3: peripherals 12.7, SE ≈ 37.6) | 122.1 kGE (WSH 61.4: + VAD 11.1; VAD alone 8.6 with area mapping) | (no RTL change) | **103.7 kGE** (area recipe; WSH ≈ 48, 51.9 hier.) | 103.7 kGE (Phase 6 netlist) | 103.7 kGE (same layout) |
-| SRAM | 4 KiB, 0.159 mm² | decided: 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² (bank 1 = pre-roll ring) | firmware ≤ 3.8 KB of bank 0 | 16 KiB, 0.528 mm² | 16 KiB, corner floorplan | - |
-| Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) | (no P&R) | (no P&R) | (no P&R) | 58.0 % incl. SRAM macros (density 0.55, +4.5 % padding) | - |
-| Setup WNS / hold WS (post-route, 100 MHz) | 0.00 / +0.10 ns | (WSH target 50 MHz) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | post-synth @50 MHz: +0.555 (clk_sys +6.72) / +0.050 after hold repair (raw −0.160) | **post-route (OpenRCX) @50 MHz: +0.28 ns tt / +0.02 ns ff hold, TNS 0**; SS corner −12.0 ns | same, re-run: +0.28 / +0.02 ns; true slow corner −12.02 ns |
-| Power (OpenROAD default activity) | 23.8 mW @100 MHz | targets S1/S2/S3 ≤ 1.5/2.0/3.0 mW @50 MHz | - | - | - | CPU asleep 99.12 % of the demo | SAIF, pre-layout: S1 4.80, S2 6.58, S3 7.58 mW @50 MHz | - | **post-layout, SAIF: S1 5.97, S2 8.09, S3 9.25 mW**; static IR drop 7.6 + 6.1 mV |
-| DRC minimal | 0 | - | - | - | - | - | - | route 0; **full DRC 0 required-rule markers** (873 recommended `Pad.*R` waived); **LVS match** | **LVS match on the released GDS** (fill + seal ring) |
-| Step error walk/run | - | −0.42 … 0 % | - | RTL = model (bit-exact) | - | SoC = model (end to end) | gate-level SE test PASS | - | - |
-| False steps at rest | - | 0 /min | - | RTL = model | - | - | - | - | - |
-| BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model | - | SoC = model (end to end) | gate-level SE test PASS | - | - |
-| VAD detection ≥ 10 dB / false triggers | - | ≥ 98.5 % / 0 per 241 min | - | - | RTL = model (bit-exact): ≥ 98.5 % / 0 per 241 min (= model) | SoC = model; wake: pin 2 cycles, C handler 54 | gate-level VAD test PASS | - | - |
-| Model suite runtime | - | 51 s (4 procs) | 51 s | SE bench 283 s (638,500 samples) | VAD bench: 129 traces, 478 M samples, 3 shards ≈ 45 min | regress.sh ≈ 18 min; CI 7.8 min (cached) | power flow ≈ 20 min (3 parallel gate-level sims) | - | - |
-| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s | synth ≈ 7 min (shared CPU with sims); 50 MHz re-run ≈ 7 min | hub demo sim 438 s (50 M cycles) | synth 57 s (was ~6 min); STA 30 s | place 7 min, CTS 2 min, GRT+repair 4 min, DRT 1 h 41 min; full DRC 7 h 8 min sequential (resumable) | signoff.sh ≈ 40 min; routed power ≈ 20 min |
-| Disk used (VM `/`) | 13 GB | 14 GB | 14 GB | 14 GB | 14 GB | 13 GB | 13 GB | 15 GB → 17 GB | 17 GB |
+| Metric | Phase 0 (Croc) | Phase 1 (models) | Phase 2 (peripherals) | Phase 3 (signal engine) | Phase 4 (VAD) | Phase 5 (firmware) | Phase 6 (synthesis) | Phase 7 (layout) | Phase 8 (sign-off) | Phase 9 (GF180) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Std-cell area (synth) | 57.5 kGE | budget: +50 kGE WSH (cap 60) + 3.4 kGE M ext | 73.7 kGE (peripherals 12.7, M ext 3.4) | 111.0 kGE (WSH 50.3: peripherals 12.7, SE ≈ 37.6) | 122.1 kGE (WSH 61.4: + VAD 11.1; VAD alone 8.6 with area mapping) | (no RTL change) | **103.7 kGE** (area recipe; WSH ≈ 48, 51.9 hier.) | 103.7 kGE (Phase 6 netlist) | 103.7 kGE (same layout) | 1.483 mm² same recipe (≈ 135 kGE); 1.749 mm² delay recipe (used) |
+| SRAM | 4 KiB, 0.159 mm² | decided: 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² (bank 1 = pre-roll ring) | firmware ≤ 3.8 KB of bank 0 | 16 KiB, 0.528 mm² | 16 KiB, corner floorplan | - | 16 KiB, 6.70 mm² (32 macros) |
+| Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) | (no P&R) | (no P&R) | (no P&R) | 58.0 % incl. SRAM macros (density 0.55, +4.5 % padding) | - | 75 % incl. SRAM (47 % outside it) |
+| Setup WNS / hold WS (post-route, 100 MHz) | 0.00 / +0.10 ns | (WSH target 50 MHz) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | post-synth @50 MHz: +0.555 (clk_sys +6.72) / +0.050 after hold repair (raw −0.160) | **post-route (OpenRCX) @50 MHz: +0.28 ns tt / +0.02 ns ff hold, TNS 0**; SS corner −12.0 ns | same, re-run: +0.28 / +0.02 ns; true slow corner −12.02 ns | **@10 MHz, worst of 9 corners: +2.16 / +0.35 ns** |
+| Power (OpenROAD default activity) | 23.8 mW @100 MHz | targets S1/S2/S3 ≤ 1.5/2.0/3.0 mW @50 MHz | - | - | - | CPU asleep 99.12 % of the demo | SAIF, pre-layout: S1 4.80, S2 6.58, S3 7.58 mW @50 MHz | - | **post-layout, SAIF: S1 5.97, S2 8.09, S3 9.25 mW**; static IR drop 7.6 + 6.1 mV | SAIF, post-layout: S1 24.4, S2 33.2, S3 37.3 mW @10 MHz; IR drop 3.9 + 4.1 mV |
+| DRC minimal | 0 | - | - | - | - | - | - | route 0; **full DRC 0 required-rule markers** (873 recommended `Pad.*R` waived); **LVS match** | **LVS match on the released GDS** (fill + seal ring) | TBD_DRC_LVS |
+| Step error walk/run | - | −0.42 … 0 % | - | RTL = model (bit-exact) | - | SoC = model (end to end) | gate-level SE test PASS | - | - | - |
+| False steps at rest | - | 0 /min | - | RTL = model | - | - | - | - | - | - |
+| BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model | - | SoC = model (end to end) | gate-level SE test PASS | - | - | - |
+| VAD detection ≥ 10 dB / false triggers | - | ≥ 98.5 % / 0 per 241 min | - | - | RTL = model (bit-exact): ≥ 98.5 % / 0 per 241 min (= model) | SoC = model; wake: pin 2 cycles, C handler 54 | gate-level VAD test PASS | - | - | - |
+| Model suite runtime | - | 51 s (4 procs) | 51 s | SE bench 283 s (638,500 samples) | VAD bench: 129 traces, 478 M samples, 3 shards ≈ 45 min | regress.sh ≈ 18 min; CI 7.8 min (cached) | power flow ≈ 20 min (3 parallel gate-level sims) | - | - | - |
+| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s | synth ≈ 7 min (shared CPU with sims); 50 MHz re-run ≈ 7 min | hub demo sim 438 s (50 M cycles) | synth 57 s (was ~6 min); STA 30 s | place 7 min, CTS 2 min, GRT+repair 4 min, DRT 1 h 41 min; full DRC 7 h 8 min sequential (resumable) | signoff.sh ≈ 40 min; routed power ≈ 20 min | layout ≈ 4 h incl. DRC; power 12 min |
+| Disk used (VM `/`) | 13 GB | 14 GB | 14 GB | 14 GB | 14 GB | 13 GB | 13 GB | 15 GB → 17 GB | 17 GB | 47 GB (two tool sets, two PDK versions) |
 
 ## Session log
 | Session | Phase | Result |
@@ -155,6 +163,7 @@ OOM-killed and are not yet run.
 | 5 (cont., 2026-12-20) | 7 | LVS match (B3); gap fill + resumable DRC: full DRC 0 required-rule markers (B2); PR opened |
 | 6 (2026-12-20 to 22) | CI | Watchdog gate-level test, download retries, backend job limit: all 9 GitHub checks pass (PR #10) |
 | 7 (2026-12-23) | 8 | Sign-off repeated on the released GDS, post-layout power, IR drop, checklist, pinout, release v1.0 packaged (publishing blocked, B4); found D21 |
+| 8 (2026-12-23 to 24) | 9 | GF180 port: 6 layout runs (wire calibration, SRAM clock edges, pad edges, one Metal3 rule, unseen nets), final run `f6` TBD_STATE |
 
 ## Phase 2 test status
 | Check | Result |
@@ -227,3 +236,20 @@ OOM-killed and are not yet run.
 | Static IR drop (`openroad/scripts/ir_drop.tcl`) | PASS: VDD 7.6 mV, VSS 6.1 mV at 39 mW |
 | Post-layout power (`scripts/power_routed.sh`, 99.3 % of pins annotated) | 5.97 / 8.09 / 9.25 mW: targets missed (D13) |
 | `scripts/regress.sh --quick` | PASS: 5 firmware tests, hub demo (CPU asleep 99.12 %), unit tests |
+
+## Phase 9 test status
+Final run `f6` = run `f4` up to post-CTS repair, then from `WSH.PadDrivers` on with the final step; a fresh run executes the same steps.
+
+| Check | Result |
+|---|---|
+| Routing, antenna (router) | PASS: 0 / 0 |
+| Timing with extracted wires, 9 corners, 10 MHz | PASS: setup +2.16 ns, hold +0.35 ns |
+| Library limits (`gf180/check_limits.tcl`), clock crossings (`gf180/check_cdc.tcl`), 3 corners | PASS |
+| KLayout antenna, density; KLayout/Magic layout comparison | PASS: 0 / 0 / 0 |
+| Full KLayout DRC | TBD_DRC |
+| LVS (Netgen) | TBD_LVS |
+| Released GDS = checked layout + fill + seal ring (`gf180/gds_diff.py`) | TBD_DIFF |
+| wafer.space precheck | TBD_PRECHECK |
+| Firmware on the synthesized / routed gates (`gf180/sim_gate.sh`) | PASS 11/11 / PASS 12/12; `test_wsh_wdt` on the routed chip not possible (testbench cannot see its end) |
+| Power (`gf180/power.sh`, 97.8 % of pins annotated) | 24.4 / 33.2 / 37.3 mW |
+| IHP unchanged: netlist byte-identical, `scripts/regress.sh`, SAIF converter output byte-identical | PASS |

@@ -33,7 +33,8 @@ Terms used below:
 
 ![GF180 layout](img/layout_gf180_chip.png)
 
-*TBD_CAPTION*
+*The chip coloured by function (drawn by `gf180/floor_map.py`), 3.93 × 5.12 mm. The 32 SRAM blocks take half the core. The CPU sits between the two banks, and the sensor
+hub fills the right side. The channels between SRAM rows hold only buffers.*
 
 The flow, from a clean checkout: `scripts/setup_gf180.sh` (tools and PDK, pinned, about 5 GB), `gf180/run_synthesis.sh`,
 `gf180/run_layout.sh <tag>`, `gf180/signoff.sh <tag>`, `gf180/sim_gate.sh`, `gf180/power.sh <tag>`.
