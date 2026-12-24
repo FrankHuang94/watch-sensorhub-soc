@@ -40,6 +40,11 @@ for chk in ("setup", "hold"):
 sys.exit(bool(bad))
 PY
 
+# LVS and the XOR cover the layout before fill and seal ring: tie the final GDS to it
+python3 gf180/gds_diff.py "$F/klayout_gds/croc_chip.klayout.gds" "$gds" > "$OUT/gds_diff.log" 2>&1 || rc=1
+grep -q "^GDS DIFF PASS" "$OUT/gds_diff.log" && echo "PASS    final GDS = checked layout + fill + seal ring" ||
+  echo "FAIL    final GDS differs from the checked layout: $OUT/gds_diff.log"
+
 for c in "tt_025C_3v30 nom" "ss_125C_3v00 max" "ff_n40C_3v60 min"; do
   read -r corner rcx <<< "$c"
   NETLIST=$(ls "$F"/nl/*.v) SPEF=$(ls "$F"/spef/"$rcx"_/*.spef 2>/dev/null || ls "$F"/spef/"$rcx"/*.spef) CORNER=$corner \
