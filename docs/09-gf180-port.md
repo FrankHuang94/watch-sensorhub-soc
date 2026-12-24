@@ -26,7 +26,7 @@ Terms used below:
 | Edges and loads against the foundry's library limits | 0 violations at 3 corners | `gf180/check_limits.tcl` |
 | Full design rules (KLayout, foundry deck) | **0 violations**, all 162 rule groups, on the released file | same |
 | Layout versus schematic (Netgen) | **match**: 80,772 cell instances, 79,809 nets. Library cells, SRAMs and pads count as foundry blocks: every wire between them is compared, not the transistors inside | same |
-| wafer.space precheck | TBD_PRECHECK | same |
+| wafer.space precheck | **passes** for slot 1x1, chip-on-board: size, pads, density, antenna and all 162 design-rule groups (Magic DRC, which cannot fail it, skipped) | same |
 | Firmware on the routed gates | **12 of 12** tests pass; the watchdog test cannot end on a routed chip (see below) and passes on the synthesized gates | `gf180/sim_gate.sh` |
 | Power, extracted wires, typical | 24.4 / 33.2 / 37.3 mW (idle / sensing / listening) | `gf180/power.sh` |
 | Static IR drop (supply lost in the power wires) | 3.9 mV on VDD, 4.1 mV on ground, of 3.3 V | `f6` IR-drop report |

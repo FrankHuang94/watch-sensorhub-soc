@@ -3,7 +3,7 @@
 _Last updated: 2026-12-24, Phase 9 session (PR #11 merged into `main`; Phase 9 PR open)._
 
 ## Current phase
-**Phase 9: GF180 port for wafer.space: TBD_STATE** (branch `phase9-gf180-port`). Same design on `gf180mcuD`, wafer.space full
+**Phase 9: GF180 port for wafer.space: done, PR open** (branch `phase9-gf180-port`). Same design on `gf180mcuD`, wafer.space full
 slot 1x1, 10 MHz at every corner. Write-up: `docs/09-gf180-port.md`. Not fabricated, no slot booked. Neither release is published yet
 (v1.0: B4, v1.1: B5; both owner actions). Open design gaps on both chips: power (D13), bus register stage (D17), stand-alone boot (D21).
 
@@ -69,7 +69,7 @@ slot 1x1, 10 MHz at every corner. Write-up: `docs/09-gf180-port.md`. Not fabrica
 All phases in the brief are done once the Phase 9 PR is merged and both releases are published. Proposed next step, not in the brief: a **second
 version of the design** with boot (D21), clock gating (D13) and the bus register stage (D17), then one new layout per process. For IHP, start by fixing
 `setDefaultParasitics` (ADR 0012 item 7). To rebuild v1.0 see `docs/08-tapeout-readiness.md`; to rebuild v1.1: `scripts/setup_gf180.sh`,
-`gf180/run_synthesis.sh`, `gf180/run_layout.sh <tag> --skip Magic.DRC` (≈ 4 h), `gf180/signoff.sh <tag>` (≈ 2 h), `gf180/sim_gate.sh`, `gf180/power.sh <tag>`,
+`gf180/run_synthesis.sh`, `gf180/run_layout.sh <tag> --skip Magic.DRC` (≈ 4 h), `gf180/signoff.sh <tag>` (≈ 4.5 h), `gf180/sim_gate.sh`, `gf180/power.sh <tag>`,
 `gf180/package_release.sh <tag>`. Run the design-rule checks with nothing else on the machine (up to 5.6 GB per worker).
 
 ## Blockers
@@ -163,7 +163,7 @@ OOM-killed and are not yet run.
 | 5 (cont., 2026-12-20) | 7 | LVS match (B3); gap fill + resumable DRC: full DRC 0 required-rule markers (B2); PR opened |
 | 6 (2026-12-20 to 22) | CI | Watchdog gate-level test, download retries, backend job limit: all 9 GitHub checks pass (PR #10) |
 | 7 (2026-12-23) | 8 | Sign-off repeated on the released GDS, post-layout power, IR drop, checklist, pinout, release v1.0 packaged (publishing blocked, B4); found D21 |
-| 8 (2026-12-23 to 24) | 9 | GF180 port: 6 layout runs (wire calibration, SRAM clock edges, pad edges, one Metal3 rule, unseen nets), final run `f6` TBD_STATE |
+| 8 (2026-12-23 to 24) | 9 | GF180 port: 6 layout runs (wire calibration, SRAM clock edges, pad edges, one Metal3 rule, unseen nets), final run `f6` signed off |
 
 ## Phase 2 test status
 | Check | Result |
@@ -249,7 +249,7 @@ Final run `f6` = run `f4` up to post-CTS repair, then from `WSH.PadDrivers` on w
 | Full KLayout DRC | PASS: 0 violations, 162 of 162 rule groups completed, on the released GDS (same SHA-256) |
 | LVS (Netgen) | PASS: 80,772 instances, 79,809 nets, circuits match uniquely; library cells, SRAMs and pads are black boxes |
 | Released GDS = checked layout + fill + seal ring (`gf180/gds_diff.py`) | PASS |
-| wafer.space precheck | TBD_PRECHECK |
+| wafer.space precheck | PASS: slot 1x1, chip-on-board, 0 violations in density, antenna and all 162 rule groups (4.5 h; informational Magic DRC skipped) |
 | Firmware on the synthesized / routed gates (`gf180/sim_gate.sh`) | PASS 11/11 / PASS 12/12; `test_wsh_wdt` on the routed chip not possible (testbench cannot see its end) |
 | Power (`gf180/power.sh`, 97.8 % of pins annotated) | 24.4 / 33.2 / 37.3 mW |
 | IHP unchanged: netlist byte-identical, `scripts/regress.sh`, SAIF converter output byte-identical | PASS |
