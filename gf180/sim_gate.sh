@@ -53,7 +53,7 @@ PY
 fi
 run() {
   local n; n=$(basename "$1"); local t0=$SECONDS
-  (cd "$ROOTDIR/verilator" && timeout 7200 "$OUT/obj/Vtb_croc_soc" +binary=../sw/bin/$1.hex +nowave $([[ $n == test_gpio ]] && echo +gpio_loopback)) > "$OUT/$n.log" 2>&1
+  (cd "$ROOTDIR/verilator" && timeout 7200 "$OUT/obj/Vtb_croc_soc" +binary=../sw/bin/$1.hex +nowave $([[ $n == test_gpio ]] && echo +gpio_loopback) $([[ $n == test_wsh_wdt ]] && echo +wdt_bite)) > "$OUT/$n.log" 2>&1
   if grep -q "Simulation finished: SUCCESS" "$OUT/$n.log"; then echo "$n PASS $((SECONDS - t0)) s"; else echo "$n FAIL $OUT/$n.log"; return 1; fi
 }
 export -f run; export OUT ROOTDIR=$PWD

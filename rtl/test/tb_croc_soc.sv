@@ -255,6 +255,19 @@ module tb_croc_soc #(
     i_vip.jtag_resume();
 
     // wait for non-zero return value (written into core status register)
+    `ifdef TARGET_NETLIST_ROUTED
+    // WSH-1 Phase 9, +wdt_bite (test_wsh_wdt): the bite resets the debug module too, and a flat
+    // netlist has no signals to look at. Do what a real JTAG host would: see the debug module drop
+    // out, connect again, wake the boot ROM and carry on polling. Pins only.
+    if ($test$plusargs("wdt_bite")) begin
+      automatic dm::dmcontrol_t dmcontrol;
+      do i_vip.jtag_dbg.read_dmi_exp_backoff(dm::DMControl, dmcontrol);
+      while (dmcontrol.dmactive);
+      $display("@%t | [TB] watchdog bite: debug module reset, reconnecting", $time);
+      i_vip.jtag_init();
+      i_vip.jtag_write_reg32(ClintBaseAddr, 32'h1);
+    end
+    `endif
     $display("@%t | [CORE] Wait for end of code...", $time);
     i_vip.jtag_wait_for_eoc(tb_data);
 
@@ -271,7 +284,7 @@ module tb_croc_soc #(
   // runner (scripts/regress.sh, Croc's .github/scripts/run_tests.sh) works.
   // The synthesized netlist keeps this hierarchy (yosys/out/netlist_debug.v), with
   // CORESTATUS split into one wire per bit; the flattened routed netlist does not,
-  // so the test is not run there.
+  // so there the JTAG host reconnects instead (+wdt_bite, above).
   `ifndef TARGET_NETLIST_ROUTED
   logic [31:0] wsh_core_status;
   `ifdef TARGET_NETLIST_YOSYS

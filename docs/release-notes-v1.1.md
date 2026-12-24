@@ -6,7 +6,7 @@ WSH-1 v1.1 is the same wearable sensor-hub SoC as v1.0, laid out with open tools
 - **No stand-alone boot.** After power-up or a watchdog reset the CPU waits for a JTAG host.
 - **Power is 24.4 / 33.2 / 37.3 mW** (idle / sensing / listening), 4x the IHP version and far over the original 1.5 / 2.0 / 3.0 mW targets.
 - **10 MHz, not 50.** The open cells are 5 V parts run at 3.3 V. The microphone samples at 15.6 kHz (IHP: 16.3 kHz).
-- No scan chains or SRAM self-test, no formal gate-to-RTL equivalence check, no simulation with real delays, no electromigration or dynamic IR analysis. The watchdog-reset test runs on the synthesized gates only.
+- No scan chains or SRAM self-test, no formal gate-to-RTL equivalence check, no simulation with real delays, no electromigration or dynamic IR analysis.
 
 Details, comparison with IHP and what broke on the way: `docs/09-gf180-port.md`. Decisions: `docs/adr/0013-gf180-port.md`.
 
@@ -18,7 +18,7 @@ Details, comparison with IHP and what broke on the way: `docs/09-gf180-port.md`.
 | wafer.space precheck, chip-on-board | passes, slot 1x1 (its optional Magic DRC skipped) |
 | Timing after routing, extracted wires, 9 corners | 10 MHz: +2.16 ns setup, +0.35 ns hold, worst case |
 | Edges and loads against the foundry's library limits | 0 violations |
-| Firmware on the routed gates | 12 of 12 tests |
+| Firmware on the routed gates | 13 of 13 tests, watchdog reset included |
 | Static IR drop | 0.12 % of 3.3 V |
 
 ## Files

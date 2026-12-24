@@ -250,6 +250,6 @@ Final run `f6` = run `f4` up to post-CTS repair, then from `WSH.PadDrivers` on w
 | LVS (Netgen) | PASS: 80,772 instances, 79,809 nets, circuits match uniquely; library cells, SRAMs and pads are black boxes |
 | Released GDS = checked layout + fill + seal ring (`gf180/gds_diff.py`) | PASS |
 | wafer.space precheck | PASS: slot 1x1, chip-on-board, 0 violations in density, antenna and all 162 rule groups (4.5 h; informational Magic DRC skipped) |
-| Firmware on the synthesized / routed gates (`gf180/sim_gate.sh`) | PASS 11/11 / PASS 12/12; `test_wsh_wdt` on the routed chip not possible (testbench cannot see its end) |
+| Firmware on the synthesized / routed gates (`gf180/sim_gate.sh`) | PASS 12/12 / PASS 13/13; `test_wsh_wdt` reconnects over JTAG after the bite (`+wdt_bite`) |
 | Power (`gf180/power.sh`, 97.8 % of pins annotated) | 24.4 / 33.2 / 37.3 mW |
 | IHP unchanged: netlist byte-identical, `scripts/regress.sh`, SAIF converter output byte-identical | PASS |
