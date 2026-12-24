@@ -11,7 +11,11 @@ removes the pre-window time and the one artificial transition every net gets
 when tracing starts, unescapes bus brackets (OpenSTA's reader rejects '\\['),
 and rescales all times by --scale (testbench clock -> chip clock).
 
-Usage: saif_window.py in.saif out.saif --start <window start, in SAIF time units>
+The file's own TIMESCALE decides the unit (10 ps in the IHP simulations, 1 ps in the GF180 ones). Fails if
+--start-ns is not when tracing began: all time before that is booked as 0, so a net that stays high (there are
+always some) has a T0 of exactly the window start.
+
+Usage: saif_window.py in.saif out.saif --start-ns <window start>
                       [--scale 0.4] [--top tb_croc_soc] [--inst i_croc_soc]
 """
 import argparse
@@ -41,23 +45,32 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("src")
     ap.add_argument("dst")
-    ap.add_argument("--start", type=int, required=True)
+    ap.add_argument("--start-ns", type=int, required=True)
     ap.add_argument("--scale", type=float, default=0.4)
     ap.add_argument("--top", default="tb_croc_soc")
     ap.add_argument("--inst", default="i_croc_soc")
     ap.add_argument("--netlist", nargs=2, metavar=("IN.v", "OUT.v"),
                     help="also write a copy of the netlist with the same renaming of escaped identifiers")
     a = ap.parse_args()
-    S, k = a.start, a.scale
+    k = a.scale
+    with open(a.src) as f:
+        for line in f:
+            if m := re.match(r"\s*\(TIMESCALE (\d+)\s*(ps|ns|fs)\)", line):
+                break
+        else:
+            raise SystemExit(f"{a.src}: no TIMESCALE")
+    S = a.start_ns * 10**6 // (int(m[1]) * {"ns": 10**6, "ps": 10**3, "fs": 1}[m[2]])
     sc = lambda v: int(round(v * k))  # noqa: E731
     out, path, keep_depth = [], [], None
     nets = toggles = skipped = 0
+    window, low = 0, 1 << 62
     with open(a.src) as f:
         for line in f:
             s = line.strip()
             m = re.match(r"\(DURATION (\d+)\)", s)
             if m:
-                out.append(f"(DURATION {sc(int(m.group(1)) - S)})\n")
+                window = int(m.group(1)) - S
+                out.append(f"(DURATION {sc(window)})\n")
                 continue
             m = re.match(r"\(INSTANCE (\S+)", s)
             if m:
@@ -85,6 +98,7 @@ def main():
                 if path[:2] != [a.top, a.inst]:
                     continue
                 ind, name, t0, t1, tz, tx, tb, tc = m.group(1), m.group(2), *map(int, m.groups()[2:])
+                low = min(low, t0)
                 t0 = max(t0 - S, 0)                 # pre-window time was booked as 0
                 if t1 > 0 and tc > 0 and m.group(3) and int(m.group(3)) >= S:
                     tc -= 1                         # the 0 -> 1 "transition" at dump start
@@ -99,6 +113,8 @@ def main():
                 continue
             if not path:                            # header lines
                 out.append(line)
+    if abs(low - S) > 0.001 * window:
+        raise SystemExit(f"{a.src}: tracing started at {low}, not at {S} (file units): wrong --start-ns or unit")
     with open(a.dst, "w") as g:
         g.writelines(out)
     if a.netlist:

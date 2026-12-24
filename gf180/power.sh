@@ -25,7 +25,7 @@ for s in 1 2 3; do
   grep -q "SAIF window end" "$OUT/sim_s$s.log" || { echo "S$s: no SAIF window (see $OUT/sim_s$s.log)"; exit 1; }
   start_ns=$(grep -m1 "SAIF window start" "$OUT/sim_s$s.log" | sed -E 's/^@ *([0-9]+)ns.*/\1/')
   # testbench clock 50 ns -> chip clock 100 ns: x 2
-  python3 scripts/saif_window.py "$OUT/s$s.raw.saif" "$OUT/s$s.saif" --start $((start_ns * 100)) --scale 2 \
+  python3 scripts/saif_window.py "$OUT/s$s.raw.saif" "$OUT/s$s.saif" --start-ns $start_ns --scale 2 \
     --inst i_croc_chip > "$OUT/saif_s$s.log"
   python3 scripts/saif_to_pins.py "$OUT/s$s.saif" "$NL" "$OUT/s$s.pins.saif" \
     --scope i_croc_chip --strip 1 >> "$OUT/saif_s$s.log"

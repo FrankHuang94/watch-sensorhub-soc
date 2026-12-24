@@ -4,8 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Collect the GF180 release assets in build/gf180/release/ (nothing is uploaded). Refuses unless
-# gf180/signoff.sh passed on this very run and GDS. The GDS is the precheck's output file, i.e. the
-# one wafer.space's checks ran on.
+# gf180/signoff.sh passed on this very run and GDS (filled and sealed; the file wafer.space's precheck read).
 # Usage: gf180/package_release.sh <layout run tag> [version]      default v1.1
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,7 +21,7 @@ gzip -9cn build/gf180/syn/out/croc_flat.v > "$OUT/${N}_synth_netlist.v.gz"
 cp gf180/librelane/croc_chip.sdc "$OUT/$N.sdc"
 gzip -9cn "$(ls "$F"/spef/nom*/*.spef)" > "$OUT/$N.spef.gz"
 R=$OUT/reports
-cp $SO/summary.txt $SO/cdc_*.log "$R/signoff/"; cp "$F/metrics.json" "$R/signoff/"
+cp $SO/summary.txt $SO/{cdc,limits}_*.log "$R/signoff/"; cp "$F/metrics.json" "$R/signoff/"
 cp "$RUN"/*stapostpnr*/summary.rpt "$R/timing/"
 for c in nom_tt_025C_3v30 max_ss_125C_3v00 min_ff_n40C_3v60; do
   mkdir "$R/timing/$c"; cp "$RUN"/*stapostpnr*/$c/{max,min,checks,skew.max}.rpt "$R/timing/$c/"

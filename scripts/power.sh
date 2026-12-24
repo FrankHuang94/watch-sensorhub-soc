@@ -37,11 +37,11 @@ done
 wait
 for s in 1 2 3; do
   grep -q "SAIF window end" "$OUT/sim_s$s.log" || { echo "S$s: no SAIF window (see $OUT/sim_s$s.log)"; exit 1; }
-  # window start (testbench ns) in SAIF units (10 ps); testbench clock 50 ns -> chip clock 20 ns: x 0.4
+  # window start in testbench ns; testbench clock 50 ns -> chip clock 20 ns: x 0.4
   start_ns=$(grep -m1 "SAIF window start" "$OUT/sim_s$s.log" | sed -E 's/^@ *([0-9]+)ns.*/\1/')
   # net SAIF -> chip only, window, 50 MHz, reader-safe names (+ the same renaming of the
   # netlist the simulation used) -> per-cell-pin SAIF, which is what OpenSTA annotates
-  python3 scripts/saif_window.py "$OUT/s$s.raw.saif" "$OUT/s$s.saif" --start $((start_ns * 100)) --scale 0.4 \
+  python3 scripts/saif_window.py "$OUT/s$s.raw.saif" "$OUT/s$s.saif" --start-ns $start_ns --scale 0.4 \
     --netlist yosys/out/netlist_debug.v "$OUT/netlist_power.v" > "$OUT/saif_s$s.log"
   python3 scripts/saif_to_pins.py "$OUT/s$s.saif" "$OUT/netlist_power.v" "$OUT/s$s.pins.saif" >> "$OUT/saif_s$s.log"
   rm -f "$OUT/s$s.raw.saif" "$OUT/s$s.saif"
