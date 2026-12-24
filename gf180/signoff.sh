@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # Sign-off of a finished gf180/run_layout.sh run: LibreLane's own checks from its metrics, clock
-# crossings with extracted wires at three corners, and wafer.space's precheck on the final GDS.
+# crossings and library limits with extracted wires at three corners, and wafer.space's precheck on the final GDS.
 # Usage: gf180/signoff.sh <tag> [--no-precheck]     Reports in build/gf180/signoff. Exit 1 on a failure.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -34,9 +34,12 @@ for name, key in zero.items():
     print(f"{'PASS' if ok else 'FAIL' if v is not None else 'NOT RUN':7s} {name}: {v}")
 print(f"INFO    Magic DRC (not required by wafer.space): {m.get('magic__drc_error__count') if magic_done else 'not completed'}")
 for chk in ("setup", "hold"):
-    for c in ("nom_tt_025C_3v30", "max_ss_125C_3v00", "min_ff_n40C_3v60"):
-        v = m.get(f"timing__{chk}__ws__corner:{c}"); ok = v is not None and v >= 0; bad += not ok
-        print(f"{'PASS' if ok else 'FAIL':7s} {chk} {c}: {v if v is None else round(v, 3)} ns")
+    pre = f"timing__{chk}__ws__corner:"
+    ws = {k[len(pre):]: v for k, v in m.items() if k.startswith(pre)}
+    ok = len(ws) == 9 and min(ws.values()) >= 0; bad += not ok
+    worst = min(ws, key=ws.get) if ws else None
+    print(f"{'PASS' if ok else 'FAIL':7s} {chk}, {len(ws)} of 9 corners, worst {worst}: {ws and round(ws[worst], 3)} ns")
+    print("        " + ", ".join(f"{c} {v:.2f}" for c, v in sorted(ws.items())))
 sys.exit(bool(bad))
 PY
 
@@ -45,11 +48,16 @@ python3 gf180/gds_diff.py "$F/klayout_gds/croc_chip.klayout.gds" "$gds" > "$OUT/
 grep -q "^GDS DIFF PASS" "$OUT/gds_diff.log" && echo "PASS    final GDS = checked layout + fill + seal ring" ||
   echo "FAIL    final GDS differs from the checked layout: $OUT/gds_diff.log"
 
+# clock crossings, and every pin's edge and load against the foundry's library limits
 for c in "tt_025C_3v30 nom" "ss_125C_3v00 max" "ff_n40C_3v60 min"; do
   read -r corner rcx <<< "$c"
-  NETLIST=$(ls "$F"/nl/*.v) SPEF=$(ls "$F"/spef/"$rcx"_/*.spef 2>/dev/null || ls "$F"/spef/"$rcx"/*.spef) CORNER=$corner \
-    sta -no_splash -exit gf180/check_cdc.tcl < /dev/null > "$OUT/cdc_$corner.log" 2>&1 || rc=1
-  grep -E "^CDC (PASS|FAIL)" "$OUT/cdc_$corner.log" || { echo "FAIL    CDC $corner did not run: $OUT/cdc_$corner.log"; rc=1; }
+  for chk in cdc limits; do
+    log=$OUT/${chk}_$corner.log
+    NETLIST=$(ls "$F"/nl/*.v) SPEF=$(ls "$F"/spef/"$rcx"_/*.spef 2>/dev/null || ls "$F"/spef/"$rcx"/*.spef) CORNER=$corner \
+      sta -no_splash -exit gf180/check_$chk.tcl < /dev/null > "$log" 2>&1
+    line=$(grep -E "^(CDC|LIMITS) (PASS|FAIL)" "$log") || line="$chk $corner did not run: $log"
+    if [[ $line == *" PASS "* ]]; then echo "PASS    $line"; else echo "FAIL    $line"; rc=1; fi
+  done
 done
 
 if [[ ${2:-} != --no-precheck ]]; then
