@@ -37,7 +37,7 @@ CELL_LIBS:
 CLOCK_PORT: clk_i
 CLOCK_NET: pad_clk_i/Y
 CLOCK_PERIOD: 100                   # 10 MHz at every corner (ADR 0013 item 4)
-PNR_SDC_FILE: dir::cfg/croc_chip.sdc
+PNR_SDC_FILE: dir::cfg/croc_chip_pnr.sdc   # 5 ns tighter than sign-off
 SIGNOFF_SDC_FILE: dir::cfg/croc_chip.sdc
 FALLBACK_SDC: dir::cfg/croc_chip.sdc
 # Delay cells are slow by design; left available, repair uses thousands of them as buffers.
@@ -83,7 +83,8 @@ LAYERS_RC:
     Metal5: {res: 0.1589, cap: 0.0001809}
 SIGNAL_WIRE_RC_LAYERS: [Metal2, Metal3]   # where 76 % of the wire is; the default averages in Metal5
 CLOCK_WIRE_RC_LAYERS: [Metal2, Metal3]
-PL_RESIZER_SETUP_SLACK_MARGIN: 4     # placement-level wire estimates vs. routed wires
+PL_TIMING_DRIVEN: true                # off by default here; worst slack before repair: -57 ns without, -29 ns with
+PL_RESIZER_SETUP_SLACK_MARGIN: 0     # no effect once the total violation is zero: croc_chip_pnr.sdc holds the margin
 PL_RESIZER_HOLD_SLACK_MARGIN: 0.35
 GRT_RESIZER_HOLD_SLACK_MARGIN: 0.3
 

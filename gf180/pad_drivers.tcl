@@ -4,7 +4,8 @@
 #
 # Strengthen the buffers that drive the pads' core-side inputs (A, OE). The pad library only covers input
 # edges up to 1 ns; repair_design leaves up to 2 ns at the slow corner. Swaps the last buffer to buf_16 and
-# the one before it to at least buf_8, legalises, and rewrites the views of the step it runs on.
+# the one before it to at least buf_8, moves the last one next to its pad (a long wire is too resistive even for
+# buf_16), legalises, and rewrites the views of the step it runs on.
 # Run by the LibreLane steps WSH.PadDrivers (swaps and writes) and WSH.CheckPadDrivers (PAD_CHECK=1: reloads
 # the result, reports, and fails if a pin is still over), see gf180/librelane/plugin. The reload matters: in the
 # process that swaps, the timer keeps old delays for some of the swapped cells.
@@ -26,6 +27,24 @@ proc swap {inst size} {
     if {[is_buf $inst] >= $size || [$inst isFixed]} return
     $inst swapMaster [[ord::get_db] findMaster ${::lib}__buf_$size]
     incr ::swapped
+}
+# next to the pad pin, inside the core
+proc move_to_pad {inst net pin} {
+    set load ""
+    foreach t [$net getITerms] {
+        if {[$t isOutputSignal]} continue
+        if {![string match "pad_*" [[$t getInst] getName]]} { return }
+        set load [$t getBBox]
+    }
+    set core [$::block getCoreArea]
+    set m [$inst getMaster]
+    set x [expr {([$load xMin] + [$load xMax]) / 2 - [$m getWidth] / 2}]
+    set y [expr {([$load yMin] + [$load yMax]) / 2 - [$m getHeight] / 2}]
+    set x [expr {max([$core xMin], min($x, [$core xMax] - [$m getWidth]))}]
+    set y [expr {max([$core yMin], min($y, [$core yMax] - [$m getHeight]))}]
+    $inst setPlacementStatus PLACED
+    $inst setLocation $x $y
+    incr ::moved
 }
 proc pad_nets {} {
     set r {}
@@ -55,15 +74,16 @@ if {[info exists ::env(PAD_CHECK)]} {
     if {[report_over check]} { puts stderr "\[ERROR\] pad input edges still over the limit"; exit 1 }
 } else {
     report_over before
-    set swapped 0
+    set swapped 0; set moved 0
     foreach {pin net} [pad_nets] {
         set d [driver $net]
         if {$d eq "" || ![is_buf [$d getInst]]} continue
         swap [$d getInst] 16
+        if {![[$d getInst] isFixed]} { move_to_pad [$d getInst] $net $pin }
         set up [driver [[[$d getInst] findITerm I] getNet]]
         if {$up ne "" && [is_buf [$up getInst]]} { swap [$up getInst] 8 }
     }
-    puts "swapped $swapped buffers"
+    puts "swapped $swapped buffers, moved $moved next to their pads"
     source $::env(SCRIPTS_DIR)/openroad/common/dpl.tcl
     write_views
 }
