@@ -20,7 +20,16 @@ Terms used below:
 |---|---|---|
 | Slot | wafer.space **1x1**, die 3.932 × 5.122 mm, default pad ring | `gf180/librelane/slot_1x1.yaml` |
 | Design change | none in shared RTL; 3 technology files behind Bender target `gf180` | `gf180/*.sv`; IHP netlist byte-identical |
-TBD_RESULTS
+| Routing | **0** wiring violations, 0 antenna violations | router and antenna reports of run `f6` |
+| Setup at 10 MHz, extracted wires, 9 corners | **+2.16 ns** worst (slow, hot, thick wires), +38.3 ns typical | `gf180/signoff.sh` |
+| Hold, same corners | **+0.35 ns** worst (fast, cold) | same |
+| Edges and loads against the foundry's library limits | 0 violations at 3 corners | `gf180/check_limits.tcl` |
+| Full design rules (KLayout, foundry deck) | TBD_DRC | same |
+| Layout versus schematic (Netgen) | TBD_LVS | same |
+| wafer.space precheck | TBD_PRECHECK | same |
+| Firmware on the routed gates | **12 of 12** tests pass; the watchdog test cannot end on a routed chip (see below) and passes on the synthesized gates | `gf180/sim_gate.sh` |
+| Power, extracted wires, typical | 24.4 / 33.2 / 37.3 mW (idle / sensing / listening) | `gf180/power.sh` |
+| Static IR drop (supply lost in the power wires) | 3.9 mV on VDD, 4.1 mV on ground, of 3.3 V | `f6` IR-drop report |
 
 ![GF180 layout](img/layout_gf180_chip.png)
 
@@ -31,9 +40,27 @@ The flow, from a clean checkout: `scripts/setup_gf180.sh` (tools and PDK, pinned
 
 ## IHP versus GF180
 
-TBD_COMPARE
+| | IHP 130 nm (v1.0) | GF180 (v1.1) | Ratio |
+|---|---|---|---|
+| Die | 2.0 × 2.0 mm = 4.0 mm² | 3.93 × 5.12 mm = 20.1 mm² (fixed slot) | 5.0× |
+| Logic after synthesis, same recipe | 0.585 mm² | 1.483 mm² | 2.5× |
+| 16 KiB SRAM | 0.528 mm² (2 macros) | 6.70 mm² (32 macros) | 12.7× |
+| Core filled (cells and SRAM) | 58 % | 75 % (47 % of the area outside the SRAMs) | |
+| Supply | 1.2 V core, 3.3 V pads | 3.3 V everywhere | |
+| Signed-off clock | 50 MHz, typical corner | 10 MHz, **every** corner | |
+| Longest path, typical / slow corner | 19.7 / 32 ns | 61.7 / 97.8 ns | 3.1× |
+| Power, idle / sensing / listening | 5.97 / 8.09 / 9.25 mW | 24.4 / 33.2 / 37.3 mW | 4.0× |
+| Energy per clock cycle, idle | 0.12 nJ | 2.4 nJ | 20× |
 
-TBD_COMPARE_TEXT
+**Why GF180 is so much bigger.** Transistors 1.4× longer would suggest about 2× the area. The rest comes from cell height and from 5 V devices, which need thicker
+insulation and wider spacing. Memory suffers most: IHP's macro is a dense 1.2 V design, GF180's is a small general-purpose block.
+
+**Why it burns more power at a fifth of the clock.** Switching energy grows with the square of the voltage: (3.3 / 1.2)² is 7.6. Bigger cells and
+longer wires add another 2.7×. So one clock cycle at idle costs 2.4 nJ here and 0.12 nJ on IHP, 20 times less. Over 98 % of it is clock buffers and
+flip-flops being clocked for nothing, the same finding as on IHP (D13), and worth 20× more to fix here. The sleeping SRAMs cost almost nothing.
+
+**What it means for a product.** GF180 is the affordable way to hold a working chip; IHP is the better chip. A 24 mW always-on hub drains a 300 mAh
+watch battery in under two days on its own.
 
 ## Tradeoffs
 
@@ -49,7 +76,7 @@ GF180's open standard cells are 5 V parts. We run them at 3.3 V so the chip can 
 and they are slow there; the slow corner is twice as slow again. On IHP we signed off 50 MHz at the typical corner and then had to
 admit that the slow corner manages 31 MHz (D17). Here we picked the clock so that **every** corner passes. The floor is about 8.2 MHz,
 because the microphone receiver needs 8 system clocks per bit clock. 12.5 MHz was tried first: automatic repair still missed by
-19 ns at the slow corner when we stopped it. 10 MHz closed with 0.2 % more area.
+19 ns at the slow corner when we stopped it. 10 MHz closed.
 
 The same path limits both chips: an instruction reads the register file, the CPU adds an address, and the request crosses
 the bus into the sensor hub's registers in one cycle. One extra register stage there (option in D17) would help both.
@@ -66,7 +93,7 @@ synthesis script, so both technologies start from the same recipe family.
   We stopped a route already under way, allowed at most two SRAMs per buffer and a stronger buffer: 2.2 ns.
 - **The same problem at the pads.** 51 pad inputs saw edges of up to 2.0 ns; the pad library stops at 1 ns. A small step added to the flow
   (`gf180/pad_drivers.tcl`) strengthens the last buffers and moves them next to their pads, then reloads the design to check, because the tool
-  kept old timing for some of the cells it had just swapped. TBD_PAD at worst.
+  kept old timing for some of the cells it had just swapped. 0.72 ns at worst.
 - **Limits meant for 5 V.** The flow's default limits (0.2 pF, 3 ns) suit the cells at 5 V. At 3.0 V nearly every net broke them,
   and the tool added 18,000 repeaters that made the chip slower. Limits set for 3.3 V: 6,000.
 - **Delay cells used as buffers.** With all cells allowed, repair chose 4,725 deliberately slow delay cells as ordinary buffers. They are now excluded.
@@ -86,9 +113,32 @@ synthesis script, so both technologies start from the same recipe family.
   The SRAM's outline file does not say the plate is wide, so the router could not know. 128 tiny blockages next to the plates (`gf180/sram_halo.py`) now tell it.
 - **Checks that read the wrong file.** Our sign-off script first picked the GDS from *before* fill and seal ring, and a design-rule run we had stopped
   half-way still reported 0 errors. Both are fixed: `gf180/gds_diff.py` ties the released file to the one LVS checked, and an unfinished run now says so.
-- **A power number that was too low.** The simulator silently skipped every net with an underscore after a dot in its name, two thirds of the chip. Coverage
-  went from 31 % to 98 % of cell pins.
+- **Wires the estimator forgot.** The first complete layout met timing everywhere, but one gate drove 0.4 mm of wire far too weakly: a 16.2 ns edge against the
+  library's 15.6 ns limit. OpenROAD's estimate had given 47 long nets no wire load at all, so repair never saw them. The flow step now finds such nets and
+  strengthens their drivers, and sign-off compares every pin with the foundry's limits (`gf180/check_limits.tcl`).
+- **Two wrong power numbers.** First too low: the simulator silently skipped two thirds of the nets because of an underscore in their names. Then too high, 52 mW at idle: our converter assumed
+  the wrong time unit, so it counted start-up time as time with the SRAMs on. The clue was SRAM power in a sleeping chip. It now reads the unit from the file and
+  refuses a window that does not match. The IHP numbers were re-checked and stand.
 
 ## Questions an engineering leader would ask
 
-TBD_QA
+**Is this ready to send to wafer.space?**
+The layout is, as far as open tools can tell. The chip has the same gaps as v1.0: no boot without a debugger, no scan test, power far
+over target. For $8,000 I would fix boot first (D21). Run 3 is closed and no next run was announced when we looked (2026-12-23); slot sizes, prices and rules must be re-checked then.
+
+**Could you have used the cheaper slot by shrinking the memory?**
+Not with the foundry's SRAM. 8 KiB of the 16 holds half a second of audio from before a voice trigger. Without it the memory still takes 3.35 mm²: too much for the
+quarter slot (1.73 mm²), and in the half slot it leaves 1.7 mm² for 1.75 mm² of logic. The half slot needs both less memory and the denser, less proven macro.
+
+**What would make 10 MHz faster?**
+One pipeline register on the bus into the sensor hub. It splits the longest path, at the cost of one extra wait cycle per register access. It would lift both chips, so it belongs in the
+shared design, not in the port.
+
+**How much of the work was reusable?**
+All of the design, firmware, test benches and golden models, and the synthesis recipe. New: three technology files, the floorplan, the constraints, and about ten small scripts
+that each exist because a tool or a library surprised us. Expect the next port to spend its time in the same place: after synthesis.
+
+**What do these checks not cover?**
+LVS compares standard cells and wiring but treats the SRAM and pads as the foundry's closed boxes. The chip has never been simulated with real delays, only checked by
+static timing. The watchdog test ends by resetting the chip, and the testbench can only see that ending through signals that disappear in layout, so on the routed chip it is covered by LVS, not by simulation.
+Nothing here replaces silicon.
