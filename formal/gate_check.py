@@ -36,6 +36,7 @@ ap.add_argument("--open", default="")
 ap.add_argument("--or-open", default="")
 ap.add_argument("--gate")
 ap.add_argument("--only")
+ap.add_argument("--clock", default="clk_i")
 ap.add_argument("--reset", default="rst_ni")
 ap.add_argument("--skip", action="append", default=[])
 a = ap.parse_args()
@@ -95,6 +96,12 @@ def closed_net(tag, opens):
     cell(f"{tag}_not", "$not", {"A_SIGNED": 0, "A_WIDTH": 1, "Y_WIDTH": 1}, {"A": any_open, "Y": closed})
     cell(f"{tag}_live", "$and", {"A_SIGNED": 0, "B_SIGNED": 0, "A_WIDTH": 1, "B_WIDTH": 1, "Y_WIDTH": 1},
          {"A": closed, "B": bits(a.reset), "Y": live})
+    # was open, is closed: the cover tasks show that this happens, so the claims are not empty
+    was, seen = new(), new()
+    cell(f"{tag}_was", "$dff", {"WIDTH": 1, "CLK_POLARITY": 1}, {"CLK": bits(a.clock), "D": any_open, "Q": was}, outs=("Q",))
+    cell(f"{tag}_closing", "$and", {"A_SIGNED": 0, "B_SIGNED": 0, "A_WIDTH": 1, "B_WIDTH": 1, "Y_WIDTH": 1},
+         {"A": was, "B": live, "Y": seen})
+    cell(f"{tag}_cover", "$cover", {}, {"A": seen, "EN": ["1"]}, outs=())
     return live
 
 
@@ -120,8 +127,8 @@ used = set()
 for name, c in list(cells.items()):
     if not re.fullmatch(r"\$_?[a-z]*dff[a-z]*_?.*|\$dlatch.*|\$mem.*", c["type"], re.I):
         continue
-    if name.startswith("$auto$async2sync"):
-        continue  # added by async2sync in front of an assertion; the design's registers keep their own cell names
+    if re.fullmatch(r"gate\d+_was", name) or name.startswith("$auto$async2sync"):
+        continue  # added above; added by async2sync in front of an assertion; the design's registers keep their own cell names
     assert c["type"] == "$dff", f"unexpected register type {c['type']} ({name}): run async2sync; dffunmap; memory_map first"
     live = live_of.get(c["connections"]["CLK"][0] if a.gate else None)
     if live is None:

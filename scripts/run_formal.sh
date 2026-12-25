@@ -3,15 +3,24 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 #
-# Runs every SymbiYosys job in formal/ and prints PASS/FAIL per task.
+# Runs every SymbiYosys task in formal/, 4 at a time (JOBS=<n>), and prints PASS/FAIL per task.
+# Usage: scripts/run_formal.sh [<name>.sby ...]   Logs: build/formal/<name>_<task>.log
 set -uo pipefail
 cd "$(dirname "$0")/../formal"
-rc=0
-for f in *.sby; do
-  out=$(sby -f "$f" 2>&1)
-  while read -r line; do
-    echo "$line"
-    [[ "$line" == *"DONE (PASS"* ]] || rc=1
-  done < <(echo "$out" | grep -E "\] DONE \(")
-done
-exit $rc
+LOG=$PWD/../build/formal
+mkdir -p "$LOG"; rm -f "$LOG"/*.log
+[[ $# -gt 0 ]] || set -- *.sby
+one() {
+  local f=$1 t=${2:-} n
+  n=${f%.sby}${t:+_$t}
+  sby -f "$f" $t >"$LOG/$n.log" 2>&1
+  grep -E "\] DONE \(" "$LOG/$n.log" || echo "$n: no result (build/formal/$n.log)"
+}
+export -f one; export LOG
+OUT=$(for f in "$@"; do
+  mkdir -p "${f%.sby}"  # tasks started together would race to create it
+  tasks=$(sby --dumptasks "$f")
+  if [[ -n $tasks ]]; then for t in $tasks; do echo "$f $t"; done; else echo "$f"; fi
+done | xargs -P "${JOBS:-4}" -L 1 bash -c 'one "$@"' _ | tee /dev/stderr) 2>&1
+echo "formal: $(grep -c 'DONE (PASS' <<<"$OUT") of $(wc -l <<<"$OUT") tasks pass"
+! grep -qv "DONE (PASS" <<<"$OUT"

@@ -6,13 +6,19 @@
 # (clk_need_o), no register of the block would change. So no tick, sample, bus response or
 # interrupt is lost, and the gate reopens in the cycle anything has to happen. Unbounded proof
 # by k-induction over every register (gate_check.py).
+# The *_closes tasks show that every gate does close after having been open.
 [tasks]
 spi
 se
 vad
+spi_closes spi closes
+se_closes se closes
+vad_closes vad closes
 [options]
-mode prove
-depth 4
+closes: mode cover
+~closes: mode prove
+closes: depth 20
+~closes: depth 4
 [engines]
 smtbmc yices
 [script]

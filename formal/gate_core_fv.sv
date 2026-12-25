@@ -4,6 +4,9 @@
 //
 // Harness for the CPU clock gate (gate_core.sby): the real core and its wrapper, any instruction
 // stream, any bus timing, any interrupts and debug requests.
+`define LSU i_wrap.i_core.load_store_unit_i
+`define IFS i_wrap.i_core.if_stage_i
+`define ID i_wrap.i_core.id_stage_i
 module gate_core_fv (
   input logic        clk_i,
   input logic        rst_ni,
@@ -61,6 +64,28 @@ module gate_core_fv (
 `ifdef FV_ADDR
       if (fv_iwait) assert (instr_req && instr_addr == fv_iaddr);
       if (fv_dwait) assert (data_req && data_addr == fv_daddr);
+      // helpers for the induction, proven along: the load/store unit's states fit together, and
+      // while it is busy the instruction it works for stays where it is
+      assert (`LSU.handle_misaligned_q == (`LSU.ls_fsm_cs == 3'd2) || `LSU.ls_fsm_cs == 3'd3);
+      assert (!`LSU.pmp_err_q);
+      if (`LSU.ls_fsm_cs != 0) begin
+        assert (`LSU.ls_fsm_cs <= 3'd4);
+        assert (`ID.controller_i.ctrl_fsm_cs == 4'd5);
+        assert (`ID.instr_valid_i);
+        assert (`ID.lsu_req_dec);
+        assert (`ID.id_fsm_q);
+      end
+      if (`ID.id_fsm_q) assert (`ID.instr_valid_i && `ID.controller_i.ctrl_fsm_cs == 4'd5);
+      case (`LSU.ls_fsm_cs)
+        3'd0:    assert (fv_dcnt == 3'(`ID.id_fsm_q && `ID.lsu_req_dec));
+        3'd2:    assert (fv_dcnt == 3'd1);
+        3'd4:    assert (fv_dcnt == 3'd2);
+        default: assert (fv_dcnt == 3'd0);
+      endcase
+      assert (fv_icnt == 3'(`IFS.prefetch_buffer_i.rdata_outstanding_q[0]) + 3'(`IFS.prefetch_buffer_i.rdata_outstanding_q[1]));
+      assert (`IFS.prefetch_buffer_i.rdata_outstanding_q != 2'b10);
+      if (`IFS.prefetch_buffer_i.valid_req_q) assert (!`IFS.prefetch_buffer_i.rdata_outstanding_q[1]);
+      assert (`IFS.instr_rdata_alu_id_o == `IFS.instr_rdata_id_o);
 `endif
       // the gate reopens in the same cycle for an interrupt or the debugger, and one cycle after
       // any other reason the core has to go on (a wfi in debug mode or while single-stepping)
