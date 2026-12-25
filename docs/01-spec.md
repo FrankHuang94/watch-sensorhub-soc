@@ -106,7 +106,7 @@ flowchart LR
 | `0x2000_7000` | 4 KiB | VAD + pre-roll writer |
 | `0x2000_8000`-`0x7FFF_FFFF` | | unmapped (OBI error) |
 
-95 registers in total: every field, width, reset value and access type is in
+96 registers in total: every field, width, reset value and access type is in
 `docs/regmap.md`; C definitions in `sw/include/wsh_regs.h`.
 
 **SRAM decision (ADR 0002): 16 KiB**, 2 banks × 2048 × 32 bit (each one
@@ -145,7 +145,9 @@ still sees the input).
 | gpio26 | I2S_WS | out | 16.28 kHz |
 | gpio27 | I2S_SD | in | |
 | gpio28 | HOST_WAKE | out | polarity programmable |
-| gpio0-19, 29-31 | Croc GPIO | | unchanged |
+| gpio19 | FLASH_CS_N | out | boot flash select, driven by the boot ROM only (Phase 10); needs a board pull-up, as do gpio23 and gpio24 |
+| gpio31 | BOOT_FLASH | in | strap read once after reset: high = boot from SPI flash, low = wait for JTAG (Phase 10) |
+| gpio0-18, 29-30 | Croc GPIO | | unchanged |
 
 Croc's `croc_soc` keeps the 32-bit GPIO interface; the pinmux sits between
 `croc_domain`'s GPIO outputs and the pads (Phase 2 integration).
