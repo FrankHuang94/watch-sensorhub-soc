@@ -3,10 +3,9 @@
 // SPDX-License-Identifier: SHL-0.51
 //
 // wsh_clkctl: per-block clock gates (tech-cells tc_clk_gating), soft resets, chip ID.
-// The gated blocks run entirely on their gated clock; their register reads still
-// work while gated (the bus adapter is ungated and the registers hold their
-// values), but writes and read side effects are ignored until the clock is on.
-
+// The gated blocks run entirely on their gated clock. With CLK_EN = 0 their registers
+// still read (they hold their values) but ignore writes and read side effects. With
+// CLK_EN = 1 any awake bus manager opens the gate, so every access works (ADR 0015).
 module wsh_clkctl import wsh_regs_pkg::*; (
   input  logic        clk_i,
   input  logic        rst_ni,
@@ -51,7 +50,7 @@ module wsh_clkctl import wsh_regs_pkg::*; (
       en_q       <= CLKCTL_CLK_EN_RST;
       soft_rst_q <= '0;
       periph_en_q <= CLKCTL_PERIPH_EN_RST[2:0];
-      force_q     <= CLKCTL_GATE_FORCE_RST[9:0];
+      force_q    <= CLKCTL_GATE_FORCE_RST[9:0];
     end else begin
       soft_rst_q <= '0;
       if (wr && reg_addr_i == CLKCTL_CLK_EN) begin

@@ -1,0 +1,42 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Clock gate of the bus (rtl/croc_domain.sv i_cg_bus, ADR 0015) on the real SoC: crossbar, both
+# demultiplexers, memory interface, debug module, boot ROM, SoC control and the sensor hub's bus
+# adapters. While the gate is closed none of their registers would change, so no request, answer or
+# debugger access can be lost. The managers may do anything the core and ring-writer proofs allow
+# (gate_bus_stubs.sv).
+# Three tasks share the registers between them: crossbar, debug module, everything else.
+[tasks]
+xbar
+dm
+rest
+[options]
+mode prove
+[engines]
+abc pdr
+[script]
+plugin -i slang
+exec -- sh -c "grep -vE '/ihp13/|/core_wrap.sv|/wsh_vad.sv|/obi_uart.sv|/gpio/gpio.sv|/obi_timer.sv|/clint.sv' ../../../yosys/src/croc.flist | sed s#[.][.]/rtl#../../../rtl# > bus.flist"
+read_slang --blackboxed-module tc_clk_gating --blackboxed-module dmi_jtag --blackboxed-module wsh_signal_engine --blackboxed-module wsh_i2s_rx --blackboxed-module wsh_spi_host --blackboxed-module wsh_aon_timer --top croc_soc -G GpioCount=32 -f bus.flist fv_cells.sv gate_bus_stubs.sv
+setundef -undriven -anyseq
+prep -flatten -top croc_soc
+memory_map
+async2sync
+dffunmap
+write_json in.json
+xbar: exec -- python3 gate_check.py in.json out.json --top croc_soc --gate i_cg_bus --skip "i_sram_shim.id_q" --skip "i_bootrom.(id|word_addr)_q" --skip "i_soc_ctrl.(id|addr)_q" --skip "i_dm_mem.(fwd_rom|word_enable32)_q" --skip "i_dm_top.slave_rid_q" --only "i_main_xbar" --reset i_croc.rst_ni
+dm: exec -- python3 gate_check.py in.json out.json --top croc_soc --gate i_cg_bus --skip "i_sram_shim.id_q" --skip "i_bootrom.(id|word_addr)_q" --skip "i_soc_ctrl.(id|addr)_q" --skip "i_dm_mem.(fwd_rom|word_enable32)_q" --skip "i_dm_top.slave_rid_q" --only "i_dm_top" --reset i_croc.rst_ni
+rest: exec -- python3 gate_check.py in.json out.json --top croc_soc --gate i_cg_bus --skip "i_sram_shim.id_q" --skip "i_bootrom.(id|word_addr)_q" --skip "i_soc_ctrl.(id|addr)_q" --skip "i_dm_mem.(fwd_rom|word_enable32)_q" --skip "i_dm_top.slave_rid_q" --only "^(?!.*(i_main_xbar|i_dm_top))" --reset i_croc.rst_ni
+design -reset
+read_json out.json
+cutpoint -blackbox
+setundef -undriven -anyseq
+techmap t:$shiftx t:$shift %u
+setundef -anyseq
+hierarchy -top croc_soc
+[files]
+gate_check.py
+fv_cells.sv
+gate_bus_stubs.sv

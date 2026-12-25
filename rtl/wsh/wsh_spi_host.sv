@@ -341,7 +341,8 @@ module wsh_spi_host import wsh_regs_pkg::*; #(
   // Clock request (ADR 0015): from a tick or a queued command until CS is idle again and
   // the last pulses have dropped. Registers need the clock too: the bus side of the gate does that.
   assign clk_need_o = clear_i | tick0_i | tick1_i | (state_q != Idle) | (|pend_q) | man_pend_q |
-                      (|samp_q) | done_evt | imu_valid_o | ppg_valid_o;
+                      (|samp_q) | done_evt | imu_valid_o | ppg_valid_o |
+                      (~en_q & (cs_act_q | keep_active_q));   // switched off: release CS
 
   logic busy, auto_busy;
   assign busy      = (state_q != Idle) || man_pend_q;

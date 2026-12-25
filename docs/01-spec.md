@@ -159,11 +159,13 @@ Croc's `croc_soc` keeps the 32-bit GPIO interface; the pinmux sits between
   product would run the AON timer, SPI pacing and wake logic from a 32.768 kHz
   RTC domain and gate everything else; that is listed as out of scope (§12).
 - `ref_clk_i` (Croc's RTC input) stays connected to the CLINT only.
-- **Clock gating**: `wsh_clkctl` instantiates one `tc_clk_gating` cell (the
-  tech-cells library Croc already uses) per gated block: SPI, SE, I2S, VAD.
-  AON, PINMUX and CLKCTL are never gated. The register interfaces of gated
-  blocks stay clocked (they're tiny) so software can always read status; only
-  the datapaths are gated.
+- **Clock gating** (v2, ADR 0015): clocks stop by themselves when a block has
+  nothing to do. The CPU's stops in `wfi`. The bus and everything that only
+  answers the bus stop while no bus manager (CPU, debugger, ring writer) is
+  awake. SPI, SE and VAD run while they have work and `CLKCTL.CLK_EN` allows it;
+  I2S runs while `CLK_EN` allows it. `CLKCTL.PERIPH_EN` = 0 lets UART, GPIO and
+  Croc's timer sleep with the CPU. `CLKCTL.GATE_FORCE` holds a gate open.
+  AON, PINMUX and CLKCTL are never gated. `mcycle` does not count during `wfi`.
 - **Resets**: Croc's synchronized active-low `rst_ni` for everything;
   `CLKCTL.SOFT_RST` pulses a synchronous reset of one block. A watchdog bite
   requests a full SoC reset through `soc_ctrl` (Phase 2 detail).

@@ -4,9 +4,9 @@
 //
 // Power scenarios (Phase 6, docs/06-synthesis-timing.md), at REAL-TIME rates for a
 // 50 MHz chip: AON base tick 1 ms, IMU 50 Hz, PPG 100 Hz, I2S at 16.28 kHz.
-// The CPU configures the scenario, raises gpio0 (the testbench's activity
-// window), sleeps in wfi until the AON compare interrupt WINDOW_MS later, lowers
-// gpio0 and ends. Included by power_s1.c / power_s2.c / power_s3.c, which set
+// The CPU configures the scenario, starts the AON timer, raises gpio0 (the testbench's
+// activity window) at the first compare interrupt, sleeps in wfi until the next one
+// WINDOW_MS later, lowers gpio0 and ends. Included by power_s1.c / power_s2.c / power_s3.c, which set
 // SCENARIO:
 //   1 idle       CPU in wfi, SPI/SE/I2S/VAD clocks gated, AON running
 //   2 sensing    + SPI auto-sampling IMU 50 Hz / PPG 100 Hz, signal engine
@@ -27,6 +27,9 @@
 #ifndef WINDOW_MS
 #define WINDOW_MS 20u // one IMU period, two PPG periods, 325 audio samples
 #endif
+// The window opens 1 ms after the timer starts, so the IMU read (at 20 ms) and both PPG reads (at 10
+// and 20 ms) lie inside it. Until Phase 11 it closed exactly at 20 ms and missed two of the three.
+#define WINDOW_START_MS 1u
 #define GPIO_OUT (*(volatile uint32_t *)(GPIO_BASE_ADDR + GPIO_OUT_REG_OFFSET))
 
 static volatile int window_done;
@@ -36,6 +39,15 @@ void croc_interrupt_handler(uint32_t cause) {
         WSH_AON_IRQ_STATUS = WSH_AON_IRQ_STATUS_CMP_MASK;
         window_done        = 1;
     }
+}
+
+static void wait_compare(void) {
+    while (!window_done) {
+        asm volatile("csrci mstatus, 8" ::: "memory");
+        if (!window_done) asm volatile("wfi");
+        asm volatile("csrsi mstatus, 8" ::: "memory");
+    }
+    window_done = 0;
 }
 
 int main() {
@@ -68,16 +80,14 @@ int main() {
 #endif
     uart_write_flush();
     wsh_aon_init(CLK_MHZ * 1000 - 1, 19, 9); // 1 ms base tick; IMU every 20 ms, PPG every 10 ms
-    WSH_AON_CMP    = WINDOW_MS;
+    WSH_AON_CMP    = WINDOW_START_MS;
     WSH_AON_IRQ_EN = WSH_AON_IRQ_EN_CMP_MASK;
     set_interrupt_enable(1, WSH_IRQ_AON);
-    GPIO_OUT = 1;
     wsh_aon_start(SCENARIO >= 2, SCENARIO >= 2);
-    while (!window_done) {
-        asm volatile("csrci mstatus, 8" ::: "memory");
-        if (!window_done) asm volatile("wfi");
-        asm volatile("csrsi mstatus, 8" ::: "memory");
-    }
+    wait_compare();
+    WSH_AON_CMP = WINDOW_START_MS + WINDOW_MS;
+    GPIO_OUT    = 1;
+    wait_compare();
     GPIO_OUT = 0;
     wsh_aon_stop();
     return 0;

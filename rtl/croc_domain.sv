@@ -231,7 +231,21 @@ module croc_domain import croc_pkg::*; #(
   // so no address or request path ends in a clock gate.
   logic core_awake, dbg_awake, dmactive, clk_bus, clk_uart, clk_gpio, clk_timer;
   logic dmi_rst_n, dmi_req_valid, dmi_req_ready, dmi_resp_valid, dmi_resp_ready;
-  assign dbg_awake   = dmactive | dmi_req_valid | dmi_resp_valid | ~dmi_rst_n;
+  // dbg_wait_q: a debugger may switch the debug module off (dmactive = 0) while its bus access is
+  // still under way; the clocks have to stay until the answer has arrived.
+  // dmactive_q: dmactive = 0 is a synchronous reset of the debug module, which takes one more edge.
+  logic dbg_wait_q, dmactive_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) dmactive_q <= 1'b0;
+    else         dmactive_q <= dmactive;
+  end
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni)                                         dbg_wait_q <= 1'b0;
+    else if (dbg_req_obi_req.req && dbg_req_obi_rsp.gnt) dbg_wait_q <= 1'b1;
+    else if (dbg_req_obi_rsp.rvalid)                     dbg_wait_q <= 1'b0;
+  end
+  assign dbg_awake   = dmactive | dmactive_q | dmi_req_valid | dmi_resp_valid | ~dmi_rst_n |
+                       dbg_req_obi_req.req | dbg_wait_q;
   assign bus_awake_o = core_awake | dbg_awake | user_mgr_busy_i;
   assign clk_bus_o   = clk_bus;
 

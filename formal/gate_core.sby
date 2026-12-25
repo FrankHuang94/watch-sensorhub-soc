@@ -1,0 +1,40 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Clock gate of the CPU (rtl/core_wrap.sv, ADR 0015), on the real CVE2 core. While the gate is
+# closed and the core does not ask to go on (busy), no register of the core would change, and the
+# core has no bus request or response outstanding (gate_core_fv.sv).
+# Left out: mcycle, which by design does not count while the core sleeps, and the controller's
+# enter_debug_mode_prio_q, a copy of the debug request that is renewed on every clock edge and
+# read only in the FLUSH state, at least two edges after SLEEP.
+# Task req: a request the bus has not granted yet stays, with its address (gate_bus.sby relies on it).
+[tasks]
+hold
+req
+[options]
+mode prove
+req: depth 4
+[engines]
+hold: abc pdr
+req: smtbmc yices
+[script]
+plugin -i slang
+exec -- sh -c "grep -v tc_clk ../../../yosys/src/croc.flist | sed s#[.][.]/rtl#../../../rtl#\;s#[.][.]/ihp13#../../../ihp13# > core.flist"
+hold: read_slang --blackboxed-module tc_clk_gating --top gate_core_fv -f core.flist fv_cells.sv gate_core_fv.sv
+req: read_slang -D FV_ADDR --blackboxed-module tc_clk_gating --top gate_core_fv -f core.flist fv_cells.sv gate_core_fv.sv
+prep -flatten -top gate_core_fv
+memory_map
+async2sync
+dffunmap
+req: techmap -map gate_open.v
+hold: write_json in.json
+hold: exec -- python3 gate_check.py in.json out.json --top gate_core_fv --gate i_cg_core --or-open busy --skip "mcycle_counter" --skip "enter_debug_mode_prio_q"
+hold: design -reset
+hold: read_json out.json
+hierarchy -top gate_core_fv
+[files]
+gate_open.v
+gate_check.py
+fv_cells.sv
+gate_core_fv.sv

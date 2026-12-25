@@ -10,7 +10,7 @@ golden models in `model/` are the reference; RTL must match them **bit-exactly**
 | L0 model unit tests | pytest (`model/tests`) | arithmetic helpers, no overflow at full scale, fast path = per-sample path, generators deterministic | 1+ |
 | L1 model accuracy | `python3 -m model.evaluate` | algorithms meet R3-R11 on synthetic ground truth | 1 (re-run whenever a model changes) |
 | L2 block unit tests | cocotb + Verilator (`tb/cocotb/<block>/`) | each block against its spec/model: registers, protocol, bit-exact stage outputs, random + directed corner cases | 2-4 |
-| L3 formal | SymbiYosys (`formal/`) | OBI protocol, FIFO safety, counters, signal-engine contexts never mix | 3-4 |
+| L3 formal | SymbiYosys (`formal/`) | OBI protocol, FIFO safety, counters, signal-engine contexts never mix; clock gates never lose state (`formal/gate_*.sby`) | 3-4, 11 |
 | L4 SoC firmware tests | Verilator SoC sim + RISC-V firmware (`sw/wsh/`) | integration: address map, IRQs, pinmux, end-to-end steps/BPM/VAD equal the models | 2, 5 |
 | L5 regression + CI | `scripts/regress.sh`, GitHub Actions | everything above stays green | 5+ |
 | L6 gate level | Verilator on the Yosys/routed netlist | synthesis/P&R didn't change function | 6-7 |
@@ -35,7 +35,7 @@ golden models in `model/` are the reference; RTL must match them **bit-exactly**
 
 | Block | Directed tests | Random / stress | Bit-exact vs model | Formal |
 |---|---|---|---|---|
-| wsh_clkctl | enable/disable each gate, soft reset pulse, ID/VERSION | random register traffic | n/a | - |
+| wsh_clkctl and the clock gates | enable/disable each gate, need/bus/force opening, soft reset pulse, ID/VERSION; debugger attaches to a sleeping chip; clocks run in reset | random register traffic | n/a | no closed gate would have changed a register: CPU, bus, debug module, SPI, SE, VAD (`formal/gate_*.sby`) |
 | wsh_pinmux | each group on/off, wake sources, polarity, SW force, W1C | random events | n/a | - |
 | wsh_aon_timer | prescaler, tick periods, compare IRQ, watchdog bark/bite/kick key | random periods | tick timing exact to the cycle | counter properties (optional) |
 | wsh_spi_host | mode 0/3, CLKDIV, FIFO full/empty, manual transfer, KEEP_CS, auto-sample both channels, overrun, manual-vs-auto arbitration | random byte streams against the SPI device models | sample assembly (endianness, NBYTES) | FIFO safety |
