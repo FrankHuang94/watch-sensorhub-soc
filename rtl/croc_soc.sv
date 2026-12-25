@@ -47,6 +47,14 @@ module croc_soc import croc_pkg::*; #(
       wdt_rst_q     <= (wdt_rst_cnt_q != 4'd1);
     end
   end
+  // WSH-1 Phase 10: reset cause for the firmware (AON.RST_CAUSE). Set by a watchdog bite and
+  // cleared only by the reset pin, so it is still there when the SoC comes back up.
+  logic wdt_cause_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni)        wdt_cause_q <= 1'b0;
+    else if (wdt_rst_q) wdt_cause_q <= 1'b1;
+  end
+
   logic soc_rst_n;
   assign soc_rst_n = rst_ni & ~wdt_rst_q;
 
@@ -126,6 +134,7 @@ user_domain #(
   .gpio_o         ( gpio_o        ),
   .gpio_oe_o      ( gpio_out_en_o ),
   .interrupts_o   ( interrupts    ),
+  .wdt_cause_i    ( wdt_cause_q   ),
   .wdt_bite_o     ( wdt_bite      )
 );
 

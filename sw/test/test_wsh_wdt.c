@@ -4,9 +4,10 @@
 //
 // Phase 5 regression: the watchdog end to end. Kicks keep it quiet; without
 // kicks it barks (interrupt + HOST_WAKE event), then bites: the whole SoC is
-// reset. The testbench wakes the boot ROM after the reset (JTAG cannot), the
-// program restarts from SRAM, finds the marker it left in SRAM bank 1 (SRAM is
-// not cleared by reset) and checks that the hub came back in its reset state.
+// reset. The testbench wakes the boot ROM after the reset (JTAG cannot); when booted
+// from flash, the chip reloads the program by itself. The program restarts, finds the
+// marker it left in SRAM bank 1 (SRAM is not cleared by reset) and checks that the hub
+// came back in its reset state and that the reset cause says watchdog.
 
 #include "config.h"
 #include "print.h"
@@ -44,12 +45,14 @@ int main() {
         if (WSH_AON_CTRL != WSH_AON_CTRL_RESET || WSH_AON_IRQ_STATUS != 0 || WSH_PINMUX_EN != WSH_PINMUX_EN_RESET ||
             WSH_PINMUX_WAKE_STATUS != 0 || WSH_CLKCTL_CLK_EN != WSH_CLKCTL_CLK_EN_RESET)
             return fail(5, "hub registers not reset by the watchdog bite");
+        if (!wsh_reset_by_watchdog()) return fail(6, "reset cause does not say watchdog");
         printf("[WSH] restarted after the watchdog bite; hub registers at reset values\n");
         printf("[WSH] PASS\n");
         uart_write_flush();
         return 0;
     }
     MARKER = 0;
+    if (wsh_reset_by_watchdog()) return fail(7, "reset cause says watchdog after power-up");
     wsh_pins_enable(WSH_PINS_WAKE);
     WSH_PINMUX_WAKE_SRC_EN = WSH_PINMUX_WAKE_SRC_EN_WDT_BARK_MASK;
     WSH_AON_IRQ_EN         = WSH_AON_IRQ_EN_WDT_BARK_MASK;

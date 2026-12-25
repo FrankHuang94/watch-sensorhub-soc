@@ -33,6 +33,7 @@ static const wsh_reset_t wsh_reset_table[] = {
     {0x20003024u, 0x00000000u}, // AON_WDT_COUNT
     {0x20003028u, 0x00000000u}, // AON_IRQ_STATUS
     {0x2000302Cu, 0x00000000u}, // AON_IRQ_EN
+    {0x20003030u, 0x00000000u}, // AON_RST_CAUSE
     {0x20004000u, 0x00000400u}, // SPI_CTRL
     {0x20004004u, 0x00000000u}, // SPI_STATUS
     {0x2000400Cu, 0x00000000u}, // SPI_RXDATA
@@ -106,5 +107,5 @@ static const wsh_reset_t wsh_reset_table[] = {
     {0x20007038u, 0x00000000u}, // VAD_RING_WPTR
     {0x2000703Cu, 0x00000000u}, // VAD_RING_ONSET_PTR
 };
-#define WSH_RESET_TABLE_N 90
+#define WSH_RESET_TABLE_N 91
 // clang-format on

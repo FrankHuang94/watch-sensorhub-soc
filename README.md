@@ -115,6 +115,8 @@ Each write-up explains what was built, the trade-offs with numbers, what broke, 
 | [07](docs/07-physical-design.md) | From gates to layout |
 | [08](docs/08-tapeout-readiness.md) | Sign-off, readiness checklist and bring-up plan ([pinout](docs/08-pinout.md)) |
 | [09](docs/09-gf180-port.md) | The same chip on GlobalFoundries 180 nm |
+| [10](docs/10-v2-plan.md) | Plan for the second design version (v2): boot, power, slow corner |
+| [11](docs/11-flash-boot.md) | v2: starting without a debugger, from a flash chip |
 
 Reference: [register map](docs/regmap.md) · [verification plan](docs/verification-plan.md) ·
 [decision records](docs/adr) · [project status](docs/STATUS.md) · [Croc's own README](docs/croc-README.md)

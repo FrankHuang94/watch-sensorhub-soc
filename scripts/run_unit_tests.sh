@@ -3,13 +3,14 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 #
-# All unit-level checks: register-map consistency, golden-model tests, RTL lint,
+# All unit-level checks: register-map and boot ROM consistency, golden-model tests, RTL lint,
 # every cocotb block test (tb/cocotb/<block>/) and the formal proofs. Exit 1 on any failure.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 rc=0
 step() { echo "== $1"; shift; "$@" || rc=1; }
 step "regmap generated files up to date" scripts/gen_regmap.py --check
+step "boot ROM words match the assembly source" scripts/gen_bootrom.py --check
 step "trace exports up to date" python3 -m model.export_traces --check
 step "golden-model tests" python3 -m pytest -q model/tests
 step "RTL lint" scripts/lint_wsh.sh

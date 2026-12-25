@@ -45,8 +45,8 @@ jobs:
         run: bash scripts/setup_cloud.sh --tools
       - name: Unit tests (regmap, models, lint, cocotb, formal)
         run: bash scripts/run_unit_tests.sh
-      - name: Short SoC test (firmware test_wsh_vad on the full chip)
-        run: bash scripts/regress.sh --no-unit --only vad
+      - name: Short SoC tests (VAD firmware by JTAG; boot from flash, watchdog restart, corrupted image)
+        run: bash scripts/regress.sh --no-unit --only vad,flash_wdt,flash_corrupt
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4

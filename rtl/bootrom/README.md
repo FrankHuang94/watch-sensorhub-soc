@@ -1,8 +1,8 @@
 # Bootrom
 
 The bootrom is a small read-only memory that runs immediately after reset.
-Its job is to initialize the CPU, wait for a JTAG debugger to load a program into SRAM, and then jump to it.
-The hardcoded instructions in `bootrom.sv` are synthesized into a small cluster of logic gates (<~600GE).
+Its job is to initialize the CPU, get a program into SRAM and jump to it. The program comes from a JTAG debugger (Croc's flow) or, on WSH-1 with the strap pin gpio31 high, from an SPI flash.
+The hardcoded instructions in `bootrom.sv` are synthesized into a small cluster of logic gates (about 1,100 GE with the flash loader).
 Because it lives in dedicated ROM hardware, the code here does not consume any of the limited SRAM space, freeing it up for user code.
 
 ## SoC Memory Map
@@ -21,15 +21,24 @@ The address of the application is stored in the `SOC_CTRL` registers in `BOOTADD
 
 ### Fixed Offsets inside the Bootrom
 
-The bootrom is divided into four contiguous blocks at fixed offsets so that
+The bootrom is divided into five contiguous blocks at fixed offsets so that
 addresses are stable regardless of code changes in other sections:
 
 | Offset  | Label                  | Purpose                                  |
 |---------|------------------------|------------------------------------------|
-| `0x000` | `_start`               | WFI trampoline, register init, boot jump |
+| `0x000` | `_start`               | Read strap, WFI trampoline, register init, boot jump |
 | `0x100` | `_eoc`                 | End-of-computation: write status, halt   |
 | `0x200` | `_trap_handler_wrapper`| Save regs, read mcause, dispatch         |
 | `0x300` | `_trap_exit`           | Restore regs, `mret`                     |
+| `0x400` | `_flash_boot`          | WSH-1: load and check the program from SPI flash |
+
+## Boot from SPI flash (WSH-1)
+
+If gpio31 is high after reset, `_flash_boot` loads the image at flash address 0 (made by `scripts/make_flash_image.py`) into SRAM, checks its CRC-32,
+and continues at "Clear registers" below. After three failed attempts it writes `0xB007_00n0` to `CORESTATUS` and waits for JTAG:
+`n` = 1 no flash, 2 empty, 3 not a WSH-1 image, 4 bad length, 5 bad checksum. See `docs/adr/0014-boot-from-flash.md` and `docs/11-flash-boot.md`.
+
+The JTAG wait ends only on the CLINT software interrupt; halting and resuming the CPU alone does not start a program. If gpio31 is low, the flow is the one below.
 
 ## Boot Flow
 
@@ -126,9 +135,9 @@ Override the functions `croc_exception_handler` or `croc_interrupt_handler` in y
 The module is a purely combinational ROM with a one-cycle OBI response latency
 (the request is registered, data is presented one cycle later, standard for SRAM-like peripherals).
 
-The ROM is stored as four `localparam` arrays, one per section.
-The upper 4 bits of the word address select the array; the lower 6 bits index into it.
+The ROM is stored as five `localparam` arrays, one per section.
+The upper 4 bits of the word address select the array; the lower 6 bits index into it (the flash loader takes two of these 64-word blocks).
 Write accesses are always rejected with an OBI error and return the value `0xBADCAB1E`.
 
 The instruction words in `bootrom.sv` are the assembled output of `bootrom.S`.
-If you _need_ to change the bootrom (not recommended), edit `bootrom.S`, reassemble, and update the hex words in `bootrom.sv`.
+If you _need_ to change the bootrom (not recommended), edit `bootrom.S` and run `scripts/gen_bootrom.py`, which assembles it and rewrites the hex words in `bootrom.sv` (`--check` compares only).

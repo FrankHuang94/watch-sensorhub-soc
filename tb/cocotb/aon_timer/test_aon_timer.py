@@ -32,6 +32,16 @@ async def test_reset_values(dut):
 
 
 @cocotb.test()
+async def test_reset_cause(dut):
+    bus = await start(dut)
+    for level in (0, 1):
+        dut.wdt_cause_i.value = level
+        assert await bus.read(R["AON_RST_CAUSE"]) == level
+        await bus.write(R["AON_RST_CAUSE"], 1 - level)      # read-only
+        assert await bus.read(R["AON_RST_CAUSE"]) == level
+
+
+@cocotb.test()
 async def test_ticks_are_cycle_exact(dut):
     bus = await start(dut)
     pre, p0, p1 = 9, 4, 2                 # base tick every 10 cycles; tick0 every 5, tick1 every 3 base ticks

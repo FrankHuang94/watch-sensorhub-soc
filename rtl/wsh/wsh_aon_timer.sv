@@ -25,6 +25,7 @@ module wsh_aon_timer import wsh_regs_pkg::*; (
   output logic        tick0_o,
   output logic        tick1_o,
   output logic        irq_o,
+  input  logic        wdt_cause_i,  // the last SoC reset was a watchdog bite (croc_soc)
   output logic        wdt_bark_o,   // one-cycle event (also latched in IRQ_STATUS)
   output logic        wdt_bite_o    // reset request, held until reset
 );
@@ -166,6 +167,7 @@ module wsh_aon_timer import wsh_regs_pkg::*; (
       AON_WDT_COUNT:    reg_rdata_o = wdt_cnt_q;
       AON_IRQ_STATUS:   reg_rdata_o = {30'b0, irq_status_q};
       AON_IRQ_EN:       reg_rdata_o = {30'b0, irq_en_q};
+      AON_RST_CAUSE:    reg_rdata_o = {31'b0, wdt_cause_i};
       default:          reg_err_o   = reg_req_i;
     endcase
   end

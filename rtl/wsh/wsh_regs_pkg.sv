@@ -145,6 +145,10 @@ package wsh_regs_pkg;
   localparam int unsigned AON_IRQ_EN_CMP_W = 1;
   localparam int unsigned AON_IRQ_EN_WDT_BARK_LSB = 1;
   localparam int unsigned AON_IRQ_EN_WDT_BARK_W = 1;
+  localparam logic [11:0] AON_RST_CAUSE = 12'h030;
+  localparam logic [31:0] AON_RST_CAUSE_RST = 32'h00000000;
+  localparam int unsigned AON_RST_CAUSE_WDT_LSB = 0;
+  localparam int unsigned AON_RST_CAUSE_WDT_W = 1;
 
   // ---- SPI
   localparam logic [31:0] SPI_BASE = 32'h20004000;
