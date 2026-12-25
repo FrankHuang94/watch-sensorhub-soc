@@ -45,4 +45,7 @@ What the proof rests on:
 - **The layout script limits flip-flop merging to groups of 80** (`cluster_flops -max_split_size 80`, default 500). The tool solves each group exactly, without a time limit; with the new clock branches one group never
   finished, and GitHub's layout job ran into its 5-hour limit on PR #15. Run time depends on luck above about 100: size 350 took over 300 s, 250 took 51 s, 150 took 191 s, 80 took 35 s. Merging is about as good
   (2,583 flip-flop cells, against 2,497 in the Phase 10 layout).
+- **Placement density 0.50 instead of 0.55** (ADR 0011 item 5), and two free sites instead of one on each side of `AOI221` and `AND4` gates. With 0.55 the next run on PR #15 stopped at 7 routing violations after 42 passes, all in one spot
+  of about 25 µm in the signal engine's configuration selector: 188 pins in a tile whose median is 86. The hold buffers for the new clock branches (398, Phase 10: 110) are not involved: none is near that spot.
+  At 0.50 the tile has 155 pins. Wider spacing alone did not help, because global placement ignores it.
 - A layout now has ten clock branches instead of five; the clock tree must balance them (Phases 12 and 13).

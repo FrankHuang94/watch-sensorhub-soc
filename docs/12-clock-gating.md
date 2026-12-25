@@ -110,6 +110,8 @@ the debugger sends no new command during the few ticks in which its own previous
 4. **The GPIO block could not sleep,** because the microphone and SPI data came in through its input stage. They now have their own.
 5. **The layout tool got stuck.** To save clock power, it merges neighbouring flip-flops into cells of two or four, and looks for the best grouping without a time limit. With the new clock branches one group was too hard, and
    GitHub's layout check ran for 5 hours without a result. Smaller groups (80 instead of 500 flip-flops) finish in half a minute and are about as good.
+6. **Then one spot would not route.** The next run got down to 7 wiring violations, all within about 25 µm in the signal engine, where a selector packs twice the usual number of pins. The remedy was to place all cells a little
+   less densely (50 % instead of 55 %).
 
 ## What is not covered
 
