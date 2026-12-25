@@ -11,7 +11,7 @@ miss 50 MHz. This plan fixes all three in one more round of layout. Each phase b
 |---|---|---|---|
 | Boot | waits for a JTAG debugger after power-up and after a watchdog reset | runs from an external flash chip by itself, both times | D21 |
 | Power, IHP, idle / sensing / listening | 5.97 / 8.09 / 9.25 mW | ≤ 1.5 / 2.0 / 3.0 mW, the original targets | D13 |
-| Slow corner, IHP (weak transistors, 1.08 V, 125 °C) | −12.0 ns, about 31 MHz | ≥ 0 ns at 50 MHz | D17 |
+| Slow corner, IHP (weak transistors, 1.08 V, 125 °C) | −12.0 ns, about 31 MHz | ≥ 0 ns at 50 MHz, or at a slower clock you agree to (D28) | D17 |
 
 Everything else stays: sensor algorithms, register map (additions only), pins, die size, memory size, and the CPU core's own source files.
 
@@ -63,12 +63,17 @@ Two causes sit deeper:
 2. **The layout tools never saw the slow corner.** The same netlist goes from −1.2 ns before layout to −12.0 ns after it. The tools strengthen
    gates only until timing passes, and we showed them only the typical and fast corners.
 
-| Netlist before layout | Slow corner | Typical | Logic area, blocks kept separate |
+| Netlist before layout | Slow corner | Typical | Logic area |
 |---|---|---|---|
-| Area recipe (v1.0) | −1.2 ns | +6.7 ns | 107.5 kGE |
-| Croc's speed recipe | **+1.4 ns** | +8.3 ns | 127.2 kGE |
+| Area recipe (v1.0) | −1.2 ns | +6.7 ns | 103.7 kGE |
+| Croc's speed recipe | **+1.4 ns** | +8.3 ns | 127.2 kGE with sensor-hub blocks kept separate (122.1 flattened, in Phase 4) |
 
-TBD_REPAIR
+We then showed the slow corner to the repair tool on v1.0's placement (wire delays estimated, so the starting point differs a little from the table above).
+Making 164 gates stronger improved the worst path from −10.4 to **−7.8 ns** at almost no area, then it levelled off. A second run that could also add
+buffers made no progress in 7 minutes, and we stopped it.
+
+**What this means.** Better tool settings are worth about 2.6 ns, and the speed recipe about 2.6 ns before layout. Even if both gains add up in full, 5 ns or more is
+still missing. So v2 needs design changes too, and **50 MHz at the slow corner is not assured**. This is the least certain target in the plan.
 
 ### Boot: smaller than expected
 The application is 3.9 KB, the boot ROM uses 0.8 KB of its 16 KB window, and the pins for a flash chip exist. A boot ROM that reads the flash by
@@ -107,19 +112,19 @@ and a crash may have damaged the code. **Reloading from flash uses one path for 
 4. A debugger can still attach to a sleeping chip, and all gates are open during reset.
 
 ### Phase 12: Slow-corner timing
-Cheapest first; stop when it passes:
+Start with a trial layout of steps 1 and 2, because it decides how much redesign is needed. Expect to need most of these:
 1. Give placement, clock-tree and routing repair the slow corner next to typical and fast.
 2. Speed recipe for the CPU and Croc's bus only; the sensor hub keeps the area recipe (about +5 kGE by Phase 6's table).
 3. Split the signal engine's longest path (−9.3 ns by itself) with a register, still bit-exact.
-4. Only if still needed: the bus register stage (+1 cycle per sensor-hub access).
+4. Shorten the bus path after the adder: a register stage for sensor-hub **and** Croc peripheral accesses (+1 cycle each), since both fail.
 
 **Accept when**
 1. A trial layout, through global routing, shows setup ≥ +0.5 ns at the slow corner and hold ≥ 0 at the fast corner, at 50 MHz.
 2. Sensor-hub logic ≤ 60 kGE, whole chip ≤ 115 kGE.
 3. Full regression and gate-level tests pass. Any register added has an ADR.
 
-If steps 1-4 do not reach 50 MHz, record the best clock and stop for an owner decision. The fallback is a 32 MHz product clock: the CPU sleeps 99 % of the time,
-but every divider and the audio rate would need re-checking.
+If steps 1-4 do not reach 50 MHz, record the best clock and stop for an owner decision (D28). A slower product clock is a real option, not a failure: the CPU sleeps
+99 % of the time, the GF180 chip already runs the same firmware tests at 10 MHz, and a slower clock also cuts power. Dividers and the audio rate would need re-checking.
 
 ### Phase 13: IHP layout, sign-off, release v2.0
 Same flow and checks as Phases 7 and 8, on a new layout.
@@ -146,6 +151,7 @@ The long machine runs are the layouts (IHP about 2-3 h, GF180 4 h) and design-ru
 | A clock gate closes too early | a lost sample or a chip that never wakes: fatal in silicon | formal proofs, plus a `CLKCTL` bit per gate that forces it open |
 | A bug in the boot ROM | cannot be fixed after manufacturing | small code, failure tests, JTAG strap as a way out |
 | Speed fixes add power | targets conflict | Phase 12 re-measures power before layout |
+| 50 MHz at the slow corner is out of reach | extra sessions, or a slower clock | trial layout first in Phase 12; D28 sets the fallback now |
 | Clock gates spread the clock tree | hold problems, less saving than forecast | the 70 % forecast row; trial layout in Phase 12 |
 | Routing hotspot returns | days lost in v1 | keep v1's padding and floorplan |
 
@@ -159,5 +165,5 @@ A link to the watch's main processor, a separate 32 kHz domain, power switches, 
 | D25 | Boot source | external SPI flash read by the boot ROM; reload from flash after a watchdog reset too (changes D21) |
 | D26 | Boot pins | flash select on gpio19, strap on gpio31; the board must pull the strap up or down |
 | D27 | Gate the CPU clock in sleep | yes, in Croc's wrapper, core source untouched |
-| D28 | Slow corner | tool and recipe fixes first, bus register only if still needed (changes D17); up to +11 kGE |
+| D28 | Slow corner | try for 50 MHz with tools, recipe and registers (widens D17), up to +11 kGE; if the Phase 12 trial falls short, accept a slower clock (32-40 MHz) instead of redesigning the CPU's adder |
 | D29 | GF180 v2.1 | decide after Phase 13, when wafer.space's next run may be known |

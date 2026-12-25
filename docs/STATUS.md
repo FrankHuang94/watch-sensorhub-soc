@@ -120,7 +120,7 @@ OOM-killed and are not yet run.
 | D23 | GF180 memory: 32 of the foundry's own SRAM macros instead of the 2.7× denser community macro that is only partially silicon-verified | ADR 0013 item 2 | risk vs area |
 | D24 | GF180 clock: 10 MHz met at all 9 corners, instead of 50 MHz at the typical corner; microphone at 15.6 kHz | ADR 0013 item 4 | performance |
 | D21 | **New gap: no stand-alone boot.** The CPU waits in the boot ROM for a JTAG host after power-up and after a watchdog reset. Proposal: restart from SRAM after a watchdog reset (sticky reset-cause bit), and boot from SPI flash on a strap | ADR 0012 item 5, readiness gap G3 | product behaviour; RTL change |
-| D25-D29 | **v2 proposals:** boot from SPI flash, also after a watchdog reset (changes D21); boot pins gpio19/gpio31; CPU clock gated in sleep; slow corner by tools and synthesis recipe first, bus register only if needed (changes D17); when to do GF180 v2.1 | `docs/10-v2-plan.md` | scope of v2 |
+| D25-D29 | **v2 proposals:** boot from SPI flash, also after a watchdog reset (changes D21); boot pins gpio19/gpio31; CPU clock gated in sleep; slow corner needs tools, synthesis recipe and registers together (widens D17), 50 MHz not assured, slower clock as fallback; when to do GF180 v2.1 | `docs/10-v2-plan.md` | scope of v2 |
 | D12 | CI runs quick cocotb suites + one SoC test (< 10 min); full suites, hub demo and Croc tests only in `scripts/regress.sh` | ADR 0009 item 6 | CI scope |
 | D10 | VAD ring: configuration latched when RING_EN goes 0→1; overflow drops one word (+BUS_ERR) and keeps running, a bus error stops the ring; partial word discarded on stop; firmware stops the ring before gating `clk_vad` | ADR 0008 items 4, 6, 7 | bus-master policy |
 
