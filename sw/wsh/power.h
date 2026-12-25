@@ -30,7 +30,7 @@
 // The window opens 1 ms after the timer starts, so the IMU read (at 20 ms) and both PPG reads (at 10
 // and 20 ms) lie inside it. Until Phase 11 it closed exactly at 20 ms and missed two of the three.
 #define WINDOW_START_MS 1u
-#define GPIO_OUT (*(volatile uint32_t *)(GPIO_BASE_ADDR + GPIO_OUT_REG_OFFSET))
+#define GPIO_OUT        (*(volatile uint32_t *)(GPIO_BASE_ADDR + GPIO_OUT_REG_OFFSET))
 
 static volatile int window_done;
 

@@ -29,6 +29,14 @@ input and any length of time. If that holds, stopping the clock cannot be notice
 Registers left out, each because its value is used only right after a new clock edge has renewed it: response tags and read data that are valid only in the cycle after a request (memory interface, boot ROM, SoC control,
 debug module), and the CPU controller's `enter_debug_mode_prio_q`. `mcycle` is left out because it is meant to stop.
 
+What the proof rests on:
+
+- The CPU, the voice detector and the bus are proven separately. The bus proof uses stand-ins for the first two that obey only three rules: a request stays, with its address, until it is granted;
+  at most two answers are outstanding; and nothing is requested or outstanding once the block no longer calls itself awake. The CPU (`gate_core.sby`) and the ring writer (`vad.sby`) are proven to keep them.
+- One assumption about the debugger: no new command while the debug module's previous bus request still waits for its grant. A command takes more than 40 JTAG clocks, a grant a few system clocks.
+- Not covered: a soft reset of the voice detector (`SOFT_RST`) while a ring write is in flight. The CPU or debugger that writes `SOFT_RST` is awake at that moment, so the bus clock runs.
+- The `closes` tasks show that each gate does close, and four broken versions of the bus condition were each rejected.
+
 ## Consequences
 
 - **`mcycle` does not count while the CPU sleeps.** Firmware that measures time must use the always-on timer.

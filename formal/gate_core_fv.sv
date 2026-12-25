@@ -64,6 +64,9 @@ module gate_core_fv (
 `ifdef FV_ADDR
       if (fv_iwait) assert (instr_req && instr_addr == fv_iaddr);
       if (fv_dwait) assert (data_req && data_addr == fv_daddr);
+      // never a third answer outstanding (also relied on there)
+      if (fv_icnt >= 2) assert (fv_icnt == 2 && !instr_req);
+      if (fv_dcnt >= 2) assert (fv_dcnt == 2 && !data_req);
       // helpers for the induction, proven along: the load/store unit's states fit together, and
       // while it is busy the instruction it works for stays where it is
       assert (`LSU.handle_misaligned_q == (`LSU.ls_fsm_cs == 3'd2) || `LSU.ls_fsm_cs == 3'd3);

@@ -16,10 +16,10 @@
 #include "util.h"
 #include "wsh_hal.h"
 
-#define GPIO_OUT    (*(volatile uint32_t *)(GPIO_BASE_ADDR + GPIO_OUT_REG_OFFSET))
-#define DBG_WORD    (*(volatile uint32_t *)0x10003000u) // SleepFlagAddr in rtl/test/tb_croc_soc.sv
-#define SLEEPING    0x51337000u
-#define ATTACHED    0x0A77AC4Du
+#define GPIO_OUT (*(volatile uint32_t *)(GPIO_BASE_ADDR + GPIO_OUT_REG_OFFSET))
+#define DBG_WORD (*(volatile uint32_t *)0x10003000u) // SleepFlagAddr in rtl/test/tb_croc_soc.sv
+#define SLEEPING 0x51337000u
+#define ATTACHED 0x0A77AC4Du
 
 static volatile uint32_t woken;
 
