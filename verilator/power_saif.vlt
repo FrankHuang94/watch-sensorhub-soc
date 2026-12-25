@@ -9,3 +9,5 @@
 tracing_off -file "*/ez130_8t.v"
 tracing_off -file "*/RM_IHPSG13_*"
 tracing_off -file "*/ez130_8t_sim.v"
+tracing_off -file "*/gf180_cells_sim.sv"
+tracing_off -file "*/sim_saif/cells.v"

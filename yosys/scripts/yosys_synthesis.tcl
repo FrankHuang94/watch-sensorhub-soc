@@ -18,7 +18,12 @@ source scripts/yosys_common.tcl
 set abc_script [processAbcScript scripts/abc-opt.script]
 
 # read liberty files and prepare some variables
-source scripts/init_tech.tcl
+set abc_constr src/abc.constr
+if {[info exists ::env(WSH_TECH)] && $::env(WSH_TECH) eq "gf180"} {
+    source ../gf180/yosys_tech.tcl   ;# WSH-1 Phase 9
+} else {
+    source scripts/init_tech.tcl
+}
 
 yosys plugin -i slang.so
 # default from yosys_common.tcl: top_design=croc_chip; sv_flist=./croc.flist
@@ -155,7 +160,7 @@ puts "using: period_ps  = $period_ps, ABC recipe = $abc_recipe"
 # pre-process abc file (written to tmp directory)
 set abc_comb_script   [processAbcScript $abc_recipe]
 # call ABC
-yosys abc {*}$tech_cells_args -D $period_ps -script $abc_comb_script -constr src/abc.constr {*}$dont_use_args -showtmp
+yosys abc {*}$tech_cells_args -D $period_ps -script $abc_comb_script -constr $abc_constr {*}$dont_use_args -showtmp
 
 yosys clean -purge
 

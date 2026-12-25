@@ -1,0 +1,153 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# WSH-1 on GF180MCU with LibreLane: netlist from gf180/run_synthesis.sh to signed-off GDS.
+# Based on wafer.space's project template; run with gf180/run_layout.sh (which makes the ws/, cfg/
+# and netlist.v links that dir:: refers to). Choices are explained in docs/adr/0013.
+meta:
+  version: 3
+  flow: Chip
+  substituting_steps:
+    KLayout.Render: null
+    +KLayout.SealRing: KLayout.Render
+    # our own steps (gf180/librelane/plugin); each one is inserted right after the step named on the left
+    +OpenROAD.ResizerTimingPostCTS: WSH.PadDrivers
+    +WSH.PadDrivers: WSH.CheckPadDrivers
+
+DESIGN_NAME: croc_chip
+VERILOG_FILES: [dir::netlist.v]
+SYNTH_ELABORATE_ONLY: true          # the netlist is already mapped
+RUN_LINTER: false                   # linted as RTL (gf180/lint.sh); a netlist takes minutes
+VDD_NETS: [VDD]
+GND_NETS: [VSS]
+PRIMARY_GDSII_STREAMOUT_TOOL: klayout
+
+# --- one 3.3 V supply for core, SRAM and I/O (the PDK defaults are for 5 V)
+DEFAULT_CORNER: nom_tt_025C_3v30
+STA_CORNERS: [nom_tt_025C_3v30, nom_ss_125C_3v00, nom_ff_n40C_3v60,
+              min_tt_025C_3v30, min_ss_125C_3v00, min_ff_n40C_3v60,
+              max_tt_025C_3v30, max_ss_125C_3v00, max_ff_n40C_3v60]
+CELL_LIBS:
+  "*_tt_025C_3v30": [pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__tt_025C_3v30.lib]
+  "*_ss_125C_3v00": [pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ss_125C_3v00.lib]
+  "*_ff_n40C_3v60": [pdk_dir::libs.ref/gf180mcu_fd_sc_mcu7t5v0/lib/gf180mcu_fd_sc_mcu7t5v0__ff_n40C_3v60.lib]
+
+# --- clocks and constraints
+CLOCK_PORT: clk_i
+CLOCK_NET: pad_clk_i/Y
+CLOCK_PERIOD: 100                   # 10 MHz at every corner (ADR 0013 item 4)
+PNR_SDC_FILE: dir::cfg/croc_chip_pnr.sdc   # 5 ns tighter than sign-off
+SIGNOFF_SDC_FILE: dir::cfg/croc_chip.sdc
+FALLBACK_SDC: dir::cfg/croc_chip.sdc
+# Delay cells are slow by design; left available, repair uses thousands of them as buffers.
+EXTRA_EXCLUDED_CELLS: ["gf180mcu_fd_sc_mcu7t5v0__dly*"]
+# Channels between the SRAM rows: buffers for the SRAM pins only, no ordinary logic.
+PL_SOFT_OBSTRUCTIONS:
+  - [442, 937, 3110, 1037]
+  - [442, 1522, 2220, 1622]
+  - [442, 3500, 2220, 3600]
+  - [442, 4085, 3110, 4185]
+MAX_FANOUT_CONSTRAINT: 20            # the reset tree is built with groups of 20 (gf180/reset_tree.py)
+# The PDK defaults (0.2 pF, 3 ns) suit 5 V. At 3.0 V slow they put a repeater on most nets, which cost
+# ~20 % of the critical path. Per-cell library limits still apply (e.g. 0.32 pF for nand2_1, 15.6 ns).
+MAX_CAPACITANCE_CONSTRAINT: 0.5
+MAX_TRANSITION_CONSTRAINT: 6
+DESIGN_REPAIR_MAX_CAP_PCT: 5
+DESIGN_REPAIR_MAX_SLEW_PCT: 10
+TIMING_VIOLATION_CORNERS: ["*"]     # sign off setup and hold at all nine corners
+RSZ_CORNERS: [max_ss_125C_3v00, min_ff_n40C_3v60, nom_tt_025C_3v30]
+# Two SRAMs per clock buffer, and a stronger buffer available: the default puts four on a clkbuf_8, whose
+# 4.1 ns edge exceeds the macro's 3.18 ns limit. (One per buffer crashes this OpenROAD: ORD-2008.)
+CTS_MACRO_CLUSTERING_SIZE: 2
+CTS_CLK_BUFFERS: [gf180mcu_fd_sc_mcu7t5v0__clkbuf_4, gf180mcu_fd_sc_mcu7t5v0__clkbuf_8, gf180mcu_fd_sc_mcu7t5v0__clkbuf_16]
+CTS_CORNERS: [max_ss_125C_3v00, min_ff_n40C_3v60, nom_tt_025C_3v30]
+# Wire R (ohm/um) and C (pF/um) for estimates before routing, fitted to our own routed and extracted
+# layout (gf180/fit_wire_rc.py). The PDK defaults are 21-37 % low on C and 43-65 % low on R at
+# nominal/worst case: a layout sized with them missed setup by 14 ns once routed (ADR 0013 item 9).
+LAYERS_RC:
+  "min_*":
+    Metal2: {res: 0.2731, cap: 0.0001615}
+    Metal3: {res: 0.2717, cap: 0.0001425}
+    Metal4: {res: 0.2713, cap: 0.0001367}
+    Metal5: {res: 0.1135, cap: 0.0001467}
+  "nom_*":
+    Metal2: {res: 0.3234, cap: 0.0001832}
+    Metal3: {res: 0.3218, cap: 0.0001599}
+    Metal4: {res: 0.3213, cap: 0.0001519}
+    Metal5: {res: 0.1362, cap: 0.0001628}
+  "max_*":
+    Metal2: {res: 0.3737, cap: 0.0002093}
+    Metal3: {res: 0.3718, cap: 0.0001807}
+    Metal4: {res: 0.3713, cap: 0.0001698}
+    Metal5: {res: 0.1589, cap: 0.0001809}
+SIGNAL_WIRE_RC_LAYERS: [Metal2, Metal3]   # where 76 % of the wire is; the default averages in Metal5
+CLOCK_WIRE_RC_LAYERS: [Metal2, Metal3]
+PL_TIMING_DRIVEN: true                # off by default here; worst slack before repair: -57 ns without, -29 ns with
+PL_RESIZER_SETUP_SLACK_MARGIN: 0     # no effect once the total violation is zero: croc_chip_pnr.sdc holds the margin
+PL_RESIZER_HOLD_SLACK_MARGIN: 0.35
+GRT_RESIZER_HOLD_SLACK_MARGIN: 0.3
+
+# --- placement and routing
+PL_TARGET_DENSITY_PCT: 45
+PL_MAX_DISPLACEMENT_Y: 200
+GRT_ALLOW_CONGESTION: true
+DRT_ANTENNA_REPAIR_ITERS: 10
+DRT_ANTENNA_REPAIR_MARGIN: 10
+IGNORE_DISCONNECTED_MODULES: [gf180mcu_fd_io__bi_24t, gf180mcu_ws_ip__qrcode_id,
+  gf180mcu_ws_ip__shuttle_id, gf180mcu_ws_ip__project_id, gf180mcu_ws_ip__marker]
+
+# --- power grid (as the template: 25 um core ring, 5 um straps every 75 um)
+PDN_CFG: dir::cfg/pdn_cfg.tcl
+PDN_ENABLE_PINS: false
+PDN_VWIDTH: 5
+PDN_HWIDTH: 5
+PDN_VSPACING: 1
+PDN_HSPACING: 1
+PDN_VPITCH: 75
+PDN_HPITCH: 75
+PDN_CORE_RING: true
+PDN_CORE_RING_VWIDTH: 25
+PDN_CORE_RING_HWIDTH: 25
+PDN_CORE_RING_CONNECT_TO_PADS: true
+PDN_CORE_VERTICAL_LAYER: Metal4
+PDN_CORE_HORIZONTAL_LAYER: Metal3
+PDN_CORE_RING_CONNECT_TO_PAD_LAYERS: [Metal2]
+PDN_MACRO_CONNECTIONS: ["pad_.* VDD VSS DVDD DVSS"]
+
+# --- sign-off (as the template; wafer.space does not require a clean Magic DRC)
+ERROR_ON_MAGIC_DRC: false
+MAGIC_GDS_FLATGLOB:
+  - "*_CDNS_*"
+  - "*$$*"
+  - "M1_N*"
+  - "M1_P*"
+  - "M2_M1*"
+  - "M3_M2*"
+  - "nmos_5p0*"
+  - "nmos_1p2*"
+  - "pmos_5p0*"
+  - "pmos_1p2*"
+  - "via1_*"
+  - "ypass_gate*"
+  - "G_ring_*"
+  - "dcap_103*"
+  - "din_*"
+  - "mux821_*"
+  - "rdummy_*"
+  - "pmoscap_*"
+  - "xdec_*"
+  - "ypredec*"
+  - "xpredec*"
+  - "prexdec_*"
+  - "xdec8_*"
+  - "xdec16_*"
+  - "xdec32_*"
+  - "sa_*"
+MAGIC_EXT_UNIQUE: notopports        # several power pads per supply
+KLAYOUT_FILLER_OPTIONS: {Metal2_ignore_active: true}
+# two workers: one DRC worker needs up to 5.6 GB and the machine has 16
+KLAYOUT_DRC_THREADS: 1
+KLAYOUT_DRC_OPTIONS: {decks: "all,-antenna,-density,-cup", variant: "ref::$PDK", workers: 2}
+KLAYOUT_DENSITY_OPTIONS: {decks: density, variant: "ref::$PDK", workers: 2}
+KLAYOUT_ANTENNA_OPTIONS: {decks: antenna, variant: "ref::$PDK", workers: 2}

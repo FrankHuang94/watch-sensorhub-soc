@@ -9,7 +9,7 @@
 # A common setup to provide some functionality and define variables
 
 # set global variables
-set sv_flist   "src/croc.flist"
+set sv_flist   [expr {[info exists ::env(WSH_FLIST)] ? $::env(WSH_FLIST) : "src/croc.flist"}]
 set out_dir    out
 set tmp_dir    tmp
 set rep_dir    reports
