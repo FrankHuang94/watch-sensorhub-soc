@@ -60,6 +60,8 @@ blocks:
       - {name: WDT_COUNT, offset: 0x24, acc: RO, fields: [{name: COUNT, bits: "31:0", rst: 0}]}
       - {name: IRQ_STATUS, offset: 0x28, acc: W1C, fields: [{name: CMP, bits: "0"}, {name: WDT_BARK, bits: "1"}]}
       - {name: IRQ_EN, offset: 0x2C, acc: RW, fields: [{name: CMP, bits: "0", rst: 0}, {name: WDT_BARK, bits: "1", rst: 0}]}
+      - {name: RST_CAUSE, offset: 0x30, acc: RO, desc: "Why the SoC last came out of reset; a power-up or the reset pin clears it",
+         fields: [{name: WDT, bits: "0", rst: 0, desc: "1 = watchdog bite, 0 = power-up or reset pin"}]}
 
   - name: SPI
     base: 0x20004000

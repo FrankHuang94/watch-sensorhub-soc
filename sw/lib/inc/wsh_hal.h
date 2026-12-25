@@ -31,6 +31,8 @@ void wsh_aon_start(int tick0, int tick1);
 void wsh_aon_stop(void);
 void wsh_wdt_start(uint32_t bark, uint32_t bite);
 void wsh_wdt_kick(void);
+// 1 if the chip last restarted because of a watchdog bite, 0 after power-up or the reset pin
+int wsh_reset_by_watchdog(void);
 
 // ---- SPI host
 void wsh_spi_init(uint8_t clkdiv, int mode3);

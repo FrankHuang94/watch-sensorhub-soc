@@ -30,6 +30,7 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
   output logic [      GpioCount-1:0] gpio_o,         // to the pads (after the WSH pinmux)
   output logic [      GpioCount-1:0] gpio_oe_o,
   output logic [NumExternalIrqs-1:0] interrupts_o,   // interrupts to core (fast IRQ 4+)
+  input  logic                       wdt_cause_i,    // the last reset was a watchdog bite
   output logic                       wdt_bite_o      // watchdog reset request
 );
 
@@ -160,6 +161,7 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     .tick0_o    ( tick0       ),
     .tick1_o    ( tick1       ),
     .irq_o      ( aon_irq     ),
+    .wdt_cause_i,
     .wdt_bark_o ( wdt_bark    ),
     .wdt_bite_o ( wdt_bite_o  )
   );

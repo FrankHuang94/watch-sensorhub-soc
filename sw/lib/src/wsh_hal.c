@@ -40,6 +40,10 @@ void wsh_wdt_kick(void) {
     WSH_AON_WDT_KICK = 0x5EED;
 }
 
+int wsh_reset_by_watchdog(void) {
+    return (WSH_AON_RST_CAUSE & WSH_AON_RST_CAUSE_WDT_MASK) != 0;
+}
+
 // ---------------------------------------------------------------- SPI
 void wsh_spi_init(uint8_t clkdiv, int mode3) {
     uint32_t c   = WSH_SPI_CTRL & (WSH_SPI_CTRL_AUTO0_EN_MASK | WSH_SPI_CTRL_AUTO1_EN_MASK);

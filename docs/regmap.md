@@ -70,6 +70,7 @@ Always-on timer: prescaled tick, compare IRQ, two sample-tick outputs, watchdog.
 | `0x024` | WDT_COUNT | RO | `0x00000000` | `COUNT[31:0]`=0 |
 | `0x028` | IRQ_STATUS | W1C | `0x00000000` | `CMP[0]`<br>`WDT_BARK[1]` |
 | `0x02C` | IRQ_EN | RW | `0x00000000` | `CMP[0]`=0<br>`WDT_BARK[1]`=0 |
+| `0x030` | RST_CAUSE | RO | `0x00000000` | Why the SoC last came out of reset; a power-up or the reset pin clears it<br>`WDT[0]`=0: 1 = watchdog bite, 0 = power-up or reset pin |
 
 ## SPI (`0x20004000`)
 

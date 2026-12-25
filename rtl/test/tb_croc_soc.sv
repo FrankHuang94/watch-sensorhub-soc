@@ -42,6 +42,11 @@ module tb_croc_soc #(
 
   string binary_path;
 
+  // WSH-1 Phase 10, boot from SPI flash: +flash_boot sets the strap pin gpio31 high and leaves
+  // JTAG alone; the flash contents and faults are plusargs of wsh_spi_flash_model.
+  bit flash_boot;
+  initial flash_boot = $test$plusargs("flash_boot") != 0;
+
   initial begin
     // $value$plusargs defines what to look for (here +binary=...)
     if ($value$plusargs("binary=%s", binary_path)) begin
@@ -70,18 +75,34 @@ module tb_croc_soc #(
   // I2S microphone. They drive MISO (gpio22) and SD (gpio27); all other inputs come
   // from the VIP.
   logic [GpioCount-1:0] vip_gpio_in;
-  logic imu_miso, ppg_miso, mic_sd;
+  logic imu_miso, ppg_miso, mic_sd, flash_miso;
+  // The board pulls the three chip selects up while the chip does not drive them
+  logic imu_cs_n, ppg_cs_n, flash_cs_n;
+  `ifdef TARGET_NETLIST_ROUTED
+  assign {ppg_cs_n, imu_cs_n, flash_cs_n} = {gpio_out[24:23], gpio_out[19]};
+  `else
+  assign {ppg_cs_n, imu_cs_n, flash_cs_n} = {gpio_out[24:23], gpio_out[19]} |
+                                            ~{gpio_out_en[24:23], gpio_out_en[19]};
+  `endif
   wsh_spi_dev_model #(.KIND(0), .FILE("../rtl/test/data/imu.hex"), .N(64), .NAME("imu")) i_imu (
-    .cs_n_i ( gpio_out[23] ), .sck_i ( gpio_out[20] ), .mosi_i ( gpio_out[21] ), .miso_o ( imu_miso ));
+    .cs_n_i ( imu_cs_n     ), .sck_i ( gpio_out[20] ), .mosi_i ( gpio_out[21] ), .miso_o ( imu_miso ));
   wsh_spi_dev_model #(.KIND(1), .FILE("../rtl/test/data/ppg.hex"), .N(64), .NAME("ppg")) i_ppg (
-    .cs_n_i ( gpio_out[24] ), .sck_i ( gpio_out[20] ), .mosi_i ( gpio_out[21] ), .miso_o ( ppg_miso ));
+    .cs_n_i ( ppg_cs_n     ), .sck_i ( gpio_out[20] ), .mosi_i ( gpio_out[21] ), .miso_o ( ppg_miso ));
+  wsh_spi_flash_model i_flash (
+    .cs_n_i ( flash_cs_n   ), .sck_i ( gpio_out[20] ), .mosi_i ( gpio_out[21] ), .miso_o ( flash_miso ));
   wsh_i2s_mic_model #(.FILE("../rtl/test/data/audio.hex"), .N(2048), .NAME("mic")) i_mic (
     .sck_i ( gpio_out[25] ), .ws_i ( gpio_out[26] ), .sd_o ( mic_sd ));
   always_comb begin
     gpio_in     = vip_gpio_in;
-    gpio_in[22] = (!gpio_out[23] & imu_miso) | (!gpio_out[24] & ppg_miso);
+    gpio_in[22] = (!imu_cs_n & imu_miso) | (!ppg_cs_n & ppg_miso) | (!flash_cs_n & flash_miso);
+    gpio_in[31] = flash_boot;
     gpio_in[27] = mic_sd;
   end
+
+  // Two chips selected at once would fight over MISO
+  always @(posedge gpio_out[20])
+    if (flash_boot && 32'(!imu_cs_n) + 32'(!ppg_cs_n) + 32'(!flash_cs_n) != 1)
+      $error("[TB] SPI clock with selects flash/imu/ppg = %b%b%b", flash_cs_n, imu_cs_n, ppg_cs_n);
 
   croc_vip #(
     .GpioCount ( GpioCount )
@@ -128,7 +149,8 @@ module tb_croc_soc #(
   // The simulation ignores timing: it checks the routed netlist's logic (every
   // buffer, hold and clock-tree cell layout added), not its delays.
   wire [GpioCount-1:0] gpio_pad;
-  localparam logic [GpioCount-1:0] TbDrives = (GpioCount'(1) << 22) | (GpioCount'(1) << 27);
+  localparam logic [GpioCount-1:0] TbDrives = (GpioCount'(1) << 22) | (GpioCount'(1) << 27) |
+                                               (GpioCount'(1) << 31);
   // +gpio_loopback: gpio3:0 back to gpio7:4, which test_gpio expects (croc_vip does it in RTL runs)
   bit gpio_loop;
   initial gpio_loop = $test$plusargs("gpio_loopback") != 0;
@@ -235,6 +257,12 @@ module tb_croc_soc #(
       $fatal(1, "[JTAG] Output is unknown (X) after reset");
     end
 
+    if (flash_boot) begin
+      wsh_flash_boot();
+      // after an expected boot error carry on below: JTAG must still be able to load and start
+      if (!$test$plusargs("expect_boot_error")) $finish();
+    end
+
     // init jtag
     i_vip.jtag_init();
 
@@ -309,9 +337,25 @@ module tb_croc_soc #(
   `else
   assign wsh_core_status = i_croc_soc.i_croc.i_soc_ctrl.core_status_q;
   `endif
+  // Phase 10: instruction fetches from SRAM (0x1000_0000-0x1FFF_FFFF), i.e. a loaded program runs
+  logic        wsh_ifetch_sram;
+  int unsigned wsh_sram_fetch, wsh_cycles;
+  `ifdef TARGET_NETLIST_YOSYS
+  assign wsh_ifetch_sram = i_croc_soc.i_croc.core_instr_obi_req_0_ & // req, addr[31:28] == 1
+      ({i_croc_soc.i_croc.core_instr_obi_req_71_, i_croc_soc.i_croc.core_instr_obi_req_70_,
+        i_croc_soc.i_croc.core_instr_obi_req_69_, i_croc_soc.i_croc.core_instr_obi_req_68_} == 4'h1);
+  `else
+  assign wsh_ifetch_sram = i_croc_soc.i_croc.core_instr_obi_req.req &&
+                           i_croc_soc.i_croc.core_instr_obi_req.a.addr[31:28] == 4'h1;
+  `endif
+  always @(posedge sys_clk) begin
+    wsh_cycles++;
+    if (wsh_ifetch_sram) wsh_sram_fetch++;
+  end
   initial begin
     @(posedge i_croc_soc.wdt_rst_q);
     $display("@%t | [TB] watchdog bite: SoC reset", $time);
+    if (flash_boot) wait (0);  // the chip has to come back by itself (wsh_flash_boot is waiting)
     @(negedge i_croc_soc.wdt_rst_q);
     repeat (100) @(posedge sys_clk);
     force i_croc_soc.i_croc.clint_software_irq = 1'b1;
@@ -374,5 +418,42 @@ module tb_croc_soc #(
       $dumpflush;
     `endif
   end
+
+  // Phase 10: the chip starts by itself. Boot time is measured from the end of reset to the first
+  // instruction fetched from SRAM. The end is reported in the JTAG host's words, for the test runners.
+  // +expect_boot_error=<n>: the boot must fail with this code, run nothing from SRAM (not even
+  // when a debugger halts and resumes the core), and release the pins.
+  task automatic wsh_flash_boot();
+    int unsigned expect_err;
+    int unsigned t0;
+    `ifdef TARGET_NETLIST_ROUTED
+    // pins only: the JTAG host polls CORESTATUS once in a while
+    i_vip.jtag_init();
+    i_vip.jtag_wait_for_eoc(tb_data);
+    `else
+    t0 = wsh_cycles;
+    if ($value$plusargs("expect_boot_error=%d", expect_err) != 0) begin
+      wait (wsh_core_status != 0);
+      $display("@%t | [TB] boot error: CORESTATUS 0x%08x after %0d cycles", $time, wsh_core_status, wsh_cycles - t0);
+      if (wsh_core_status != 32'hB007_0000 + (expect_err << 4)) $fatal(1, "[TB] FAIL: expected boot error %0d", expect_err);
+      i_vip.jtag_init();
+      i_vip.jtag_halt();
+      i_vip.jtag_resume();
+      repeat (2000) @(posedge sys_clk);
+      if (wsh_sram_fetch != 0) $fatal(1, "[TB] FAIL: code was fetched from SRAM after a failed boot");
+      if (gpio_out_en != 0) $fatal(1, "[TB] FAIL: pins still driven: %h", gpio_out_en);
+      $display("@%t | [TB] boot error %0d reported, nothing started, waiting for JTAG", $time, expect_err);
+    end else begin
+      wait (wsh_sram_fetch != 0);
+      $display("@%t | [TB] boot from flash: first instruction from SRAM after %0d cycles", $time, wsh_cycles - t0);
+      wait (wsh_core_status != 0);
+      if (wsh_core_status == 32'h1)
+        $display("@%t | [JTAG] Simulation finished: SUCCESS (booted from flash)", $time);
+      else
+        $display("@%t | [JTAG] Simulation finished: FAIL (CORESTATUS 0x%08x)", $time, wsh_core_status);
+    end
+    repeat (50) @(posedge sys_clk);
+    `endif
+  endtask
 
 endmodule
