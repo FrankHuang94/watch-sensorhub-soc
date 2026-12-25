@@ -43,6 +43,26 @@ package wsh_regs_pkg;
   localparam int unsigned CLKCTL_VERSION_MAJOR_W = 8;
   localparam int unsigned CLKCTL_VERSION_MINOR_LSB = 0;
   localparam int unsigned CLKCTL_VERSION_MINOR_W = 8;
+  localparam logic [11:0] CLKCTL_PERIPH_EN = 12'h010;
+  localparam logic [31:0] CLKCTL_PERIPH_EN_RST = 32'h00000007;
+  localparam int unsigned CLKCTL_PERIPH_EN_UART_LSB = 0;
+  localparam int unsigned CLKCTL_PERIPH_EN_UART_W = 1;
+  localparam int unsigned CLKCTL_PERIPH_EN_GPIO_LSB = 1;
+  localparam int unsigned CLKCTL_PERIPH_EN_GPIO_W = 1;
+  localparam int unsigned CLKCTL_PERIPH_EN_TIMER_LSB = 2;
+  localparam int unsigned CLKCTL_PERIPH_EN_TIMER_W = 1;
+  localparam logic [11:0] CLKCTL_GATE_FORCE = 12'h014;
+  localparam logic [31:0] CLKCTL_GATE_FORCE_RST = 32'h00000000;
+  localparam int unsigned CLKCTL_GATE_FORCE_SPI_LSB = 0;
+  localparam int unsigned CLKCTL_GATE_FORCE_SPI_W = 1;
+  localparam int unsigned CLKCTL_GATE_FORCE_SE_LSB = 2;
+  localparam int unsigned CLKCTL_GATE_FORCE_SE_W = 1;
+  localparam int unsigned CLKCTL_GATE_FORCE_VAD_LSB = 4;
+  localparam int unsigned CLKCTL_GATE_FORCE_VAD_W = 1;
+  localparam int unsigned CLKCTL_GATE_FORCE_CPU_LSB = 8;
+  localparam int unsigned CLKCTL_GATE_FORCE_CPU_W = 1;
+  localparam int unsigned CLKCTL_GATE_FORCE_BUS_LSB = 9;
+  localparam int unsigned CLKCTL_GATE_FORCE_BUS_W = 1;
 
   // ---- PINMUX
   localparam logic [31:0] PINMUX_BASE = 32'h20002000;

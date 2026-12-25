@@ -40,6 +40,8 @@ Per-block clock enables (tech-cell clock gates), soft resets, chip ID.
 | `0x004` | SOFT_RST | W1S | `0x00000000` | Pulse a synchronous reset of one block<br>`SPI[0]`<br>`AON[1]`<br>`SE[2]`<br>`I2S[3]`<br>`VAD[4]` |
 | `0x008` | ID | RO | `0x57534831` | Chip ID 'WSH1'<br>`ID[31:0]`=1465075761 |
 | `0x00C` | VERSION | RO | `0x00000100` | Register map version<br>`MAJOR[15:8]`=1<br>`MINOR[7:0]`=0 |
+| `0x010` | PERIPH_EN | RW | `0x00000007` | Croc peripherals: 1 = clock always runs, 0 = clock runs only while the bus is awake (CPU, debugger or ring writer active)<br>`UART[0]`=1: 0: flush TX before wfi; RX is not received during sleep<br>`GPIO[1]`=1: 0: outputs hold their value; input edges are not seen during sleep<br>`TIMER[2]`=1: 0: Croc's OBI timer stops during sleep |
+| `0x014` | GATE_FORCE | RW | `0x00000000` | Automatic clock gates: 1 = forced open (as in v1), 0 = open only while needed<br>`SPI[0]`=0: only while CLK_EN.SPI = 1<br>`SE[2]`=0: only while CLK_EN.SE = 1<br>`VAD[4]`=0: only while CLK_EN.VAD = 1<br>`CPU[8]`=0<br>`BUS[9]`=0: bus, memory interface, debug module, registers |
 
 ## PINMUX (`0x20002000`)
 

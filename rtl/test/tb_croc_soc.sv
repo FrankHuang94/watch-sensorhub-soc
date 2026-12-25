@@ -75,6 +75,7 @@ module tb_croc_soc #(
   // I2S microphone. They drive MISO (gpio22) and SD (gpio27); all other inputs come
   // from the VIP.
   logic [GpioCount-1:0] vip_gpio_in;
+  logic                 core_busy;    // status_o: 0 while the core sleeps
   logic imu_miso, ppg_miso, mic_sd, flash_miso;
   // The board pulls the three chip selects up while the chip does not drive them
   logic imu_cs_n, ppg_cs_n, flash_cs_n;
@@ -173,7 +174,7 @@ module tb_croc_soc #(
     .rst_ni        ( rst_n       ),
     .ref_clk_i     ( ref_clk     ),
     .testmode_i    ( 1'b0        ),
-    .status_o      (             ),
+    .status_o      ( core_busy   ),
     .jtag_tck_i    ( jtag_tck    ),
     .jtag_tdi_i    ( jtag_tdi    ),
     .jtag_tdo_o    ( jtag_tdo    ),
@@ -226,7 +227,7 @@ module tb_croc_soc #(
     .rst_ni        ( rst_n       ),
     .ref_clk_i     ( ref_clk     ),
     .testmode_i    ( 1'b0        ),
-    .status_o      (             ),
+    .status_o      ( core_busy   ),
     .jtag_tck_i    ( jtag_tck    ),
     .jtag_tdi_i    ( jtag_tdi    ),
     .jtag_tdo_o    ( jtag_tdo    ),
@@ -282,6 +283,15 @@ module tb_croc_soc #(
     // resume core
     i_vip.jtag_resume();
 
+    // WSH-1 Phase 11: take the JTAG host off the chip once the program runs, as in a product. A
+    // polling host would keep the bus and the debug module awake.
+    if ($test$plusargs("saif") || $test$plusargs("attach_sleeping")) begin
+      i_vip.jtag_write(dm::DMControl, '0);
+      $display("@%t | [TB] debug module released", $time);
+    end
+    if ($test$plusargs("saif")) wait (0);  // the activity window ends the simulation
+    if ($test$plusargs("attach_sleeping")) wsh_attach_sleeping();
+
     // wait for non-zero return value (written into core status register)
     `ifdef TARGET_NETLIST_ROUTED
     // WSH-1 Phase 9, +wdt_bite (test_wsh_wdt): the bite resets the debug module too, and a flat
@@ -303,6 +313,56 @@ module tb_croc_soc #(
     repeat(50) @(posedge sys_clk);
     $finish();
   end
+
+  // WSH-1 Phase 11, +attach_sleeping (sw/test/test_wsh_sleep.c): the program sleeps with nobody on
+  // JTAG. Check that the clocks really stop, then attach as a debugger would: halt the sleeping
+  // core, use the bus, resume. The program ends only after it has seen the word written here.
+  localparam logic [31:0] SleepFlagAddr = 32'h1000_3000;
+  task automatic wsh_attach_sleeping();
+    automatic int unsigned still = 0;
+    automatic logic [31:0] state;
+    `ifndef TARGET_NETLIST_YOSYS
+    automatic int unsigned n_core, n_bus, n_per;
+    `endif
+    do begin  // the program's short timed sleeps are over: 20000 cycles without waking
+      @(posedge sys_clk);
+      still = core_busy ? 0 : still + 1;
+    end while (still < 20000);
+    `ifndef TARGET_NETLIST_YOSYS
+    n_core = wsh_n_core; n_bus = wsh_n_bus; n_per = wsh_n_periph;
+    repeat (1000) @(posedge sys_clk);
+    #1ns;
+    if (core_busy || wsh_n_core != n_core || wsh_n_bus != n_bus || wsh_n_periph != n_per)
+      $fatal(1, "[TB] clocks run in a sleeping chip: core %0d bus %0d peripherals %0d edges in 1000 cycles",
+             wsh_n_core - n_core, wsh_n_bus - n_bus, wsh_n_periph - n_per);
+    $display("@%t | [TB] asleep: no core, bus or peripheral clock edge in 1000 cycles", $time);
+    `endif
+    i_vip.jtag_write(dm::DMControl, dm::dmcontrol_t'{dmactive: 1, default: '0});  // attach
+    i_vip.jtag_halt();
+    i_vip.jtag_read_reg32(SleepFlagAddr, state);
+    if (state != 32'h5133_7000) $fatal(1, "[TB] sleeping program's marker is 0x%h", state);
+    i_vip.jtag_write_reg32(SleepFlagAddr, 32'h0A77_AC4D, 1'b1);
+    i_vip.jtag_resume();
+    $display("@%t | [TB] debugger attached to a sleeping chip", $time);
+  endtask
+
+  // WSH-1 Phase 11: every clock gate has to be open during reset
+  `ifndef TARGET_NETLIST_YOSYS
+  int unsigned wsh_n_core, wsh_n_bus, wsh_n_periph, wsh_rst_cycles;
+  wire [8:0] wsh_gclk = {
+      i_croc_soc.i_croc.i_core_wrap.clk_core, i_croc_soc.i_croc.clk_bus, i_croc_soc.i_croc.clk_uart,
+      i_croc_soc.i_croc.clk_gpio, i_croc_soc.i_croc.clk_timer, i_croc_soc.i_user.clk_spi,
+      i_croc_soc.i_user.clk_se, i_croc_soc.i_user.clk_i2s, i_croc_soc.i_user.clk_vad};
+  always @(posedge wsh_gclk[8]) wsh_n_core++;
+  always @(posedge wsh_gclk[7]) wsh_n_bus++;
+  always @(posedge wsh_gclk[6] or posedge wsh_gclk[5] or posedge wsh_gclk[4]) wsh_n_periph++;
+  always @(posedge sys_clk) begin
+    wsh_rst_cycles <= i_croc_soc.synced_rst_n ? 0 : wsh_rst_cycles + 1;
+    #1ns;
+    if (!i_croc_soc.synced_rst_n && wsh_rst_cycles > 1 && wsh_gclk != '1)
+      $fatal(1, "[TB] clock gate closed during reset: %b", wsh_gclk);
+  end
+  `endif
 
   // WSH-1 Phase 5 (sw/test/test_wsh_wdt.c): a watchdog bite resets the whole SoC,
   // the debug module included, so JTAG can no longer wake the core or poll for

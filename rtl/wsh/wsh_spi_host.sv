@@ -44,7 +44,8 @@ module wsh_spi_host import wsh_regs_pkg::*; #(
   output logic [15:0] imu_z_o,
   output logic        ppg_valid_o,
   output logic [15:0] ppg_sample_o,
-  output logic        irq_o
+  output logic        irq_o,
+  output logic        clk_need_o   // state changes this cycle even without a register access
 );
 
   typedef enum logic [2:0] {Idle, CsSetup, BitLow, BitHigh, CsHold, CsIdle} state_e;
@@ -336,6 +337,11 @@ module wsh_spi_host import wsh_regs_pkg::*; #(
     end
   end
   assign irq_o = |(irq_status_q & irq_en_q);
+
+  // Clock request (ADR 0015): from a tick or a queued command until CS is idle again and
+  // the last pulses have dropped. Registers need the clock too: the bus side of the gate does that.
+  assign clk_need_o = clear_i | tick0_i | tick1_i | (state_q != Idle) | (|pend_q) | man_pend_q |
+                      (|samp_q) | done_evt | imu_valid_o | ppg_valid_o;
 
   logic busy, auto_busy;
   assign busy      = (state_q != Idle) || man_pend_q;

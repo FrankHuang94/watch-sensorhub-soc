@@ -51,6 +51,7 @@ int main() {
     clk |= WSH_CLK_I2S | WSH_CLK_VAD;
 #endif
     wsh_clk_enable(clk);
+    wsh_periph_keep_awake(0); // Phase 11: UART, GPIO and Croc's timer sleep with the CPU
 #if SCENARIO >= 2
     wsh_pins_enable(WSH_PINS_SPI);
     WSH_SE_CTRL = WSH_SE_CTRL_IMU_EN_MASK | WSH_SE_CTRL_PPG_EN_MASK;
@@ -65,6 +66,7 @@ int main() {
     wsh_i2s_init(I2S_HALF - 1, 1, 0);
     wsh_i2s_enable(1);
 #endif
+    uart_write_flush();
     wsh_aon_init(CLK_MHZ * 1000 - 1, 19, 9); // 1 ms base tick; IMU every 20 ms, PPG every 10 ms
     WSH_AON_CMP    = WINDOW_MS;
     WSH_AON_IRQ_EN = WSH_AON_IRQ_EN_CMP_MASK;

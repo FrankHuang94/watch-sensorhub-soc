@@ -76,7 +76,8 @@ mgr_obi_rsp_t user_mgr_obi_rsp;
 
 localparam int unsigned NumExternalIrqs = 6; // WSH-1: fast IRQ lines 4-9
 logic [NumExternalIrqs-1:0] interrupts;
-logic [      GpioCount-1:0] gpio_in_sync;
+logic clk_bus, bus_awake, user_mgr_busy, force_cpu, force_bus; // clock gating (ADR 0015)
+logic [2:0] periph_clk_en;
 logic [      GpioCount-1:0] croc_gpio_o, croc_gpio_oe;  // before the WSH pinmux
 
 croc_domain #(
@@ -101,7 +102,7 @@ croc_domain #(
   .gpio_o         ( croc_gpio_o  ),
   .gpio_out_en_o  ( croc_gpio_oe ),
 
-  .gpio_in_sync_o ( gpio_in_sync ),
+  .gpio_in_sync_o ( ),            // the user domain synchronizes its own inputs
 
   .user_sbr_obi_req_o  ( user_sbr_obi_req ),
   .user_sbr_obi_rsp_i  ( user_sbr_obi_rsp ),
@@ -110,7 +111,14 @@ croc_domain #(
   .user_mgr_obi_rsp_o  ( user_mgr_obi_rsp ),
 
   .interrupts_i ( interrupts ),
-  .core_busy_o  ( status_o   )
+  .core_busy_o  ( status_o   ),
+
+  .user_mgr_busy_i ( user_mgr_busy ),
+  .periph_clk_en_i ( periph_clk_en ),
+  .force_cpu_i     ( force_cpu     ),
+  .force_bus_i     ( force_bus     ),
+  .bus_awake_o     ( bus_awake     ),
+  .clk_bus_o       ( clk_bus       )
 );
 
 user_domain #(
@@ -128,14 +136,21 @@ user_domain #(
   .user_mgr_obi_req_o ( user_mgr_obi_req ),
   .user_mgr_obi_rsp_i ( user_mgr_obi_rsp ),
 
-  .gpio_in_sync_i ( gpio_in_sync  ),
+  .gpio_i,
   .gpio_o_i       ( croc_gpio_o   ),
   .gpio_oe_i      ( croc_gpio_oe  ),
   .gpio_o         ( gpio_o        ),
   .gpio_oe_o      ( gpio_out_en_o ),
   .interrupts_o   ( interrupts    ),
   .wdt_cause_i    ( wdt_cause_q   ),
-  .wdt_bite_o     ( wdt_bite      )
+  .wdt_bite_o     ( wdt_bite      ),
+
+  .clk_bus_i       ( clk_bus       ),
+  .bus_awake_i     ( bus_awake     ),
+  .mgr_busy_o      ( user_mgr_busy ),
+  .periph_clk_en_o ( periph_clk_en ),
+  .force_cpu_o     ( force_cpu     ),
+  .force_bus_o     ( force_bus     )
 );
 
 endmodule
