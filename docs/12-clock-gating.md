@@ -42,10 +42,10 @@ Firmware can hold any automatic gate open with `CLKCTL.GATE_FORCE`. If a gate tu
 
 | Acceptance criterion | Result | Evidence |
 |---|---|---|
-| 1. Before layout ≤ 1.2 / 1.6 / 2.4 mW | @@A1@@ | 0.63 / 0.63 / 1.15 mW, `scripts/power.sh` |
-| 2. Bit-exact benches, demo and full regression pass; wake-up ≤ 56 cycles | @@A2@@ | `scripts/regress.sh --gl`; 54 cycles |
-| 3. Proofs: nothing lost behind a closed gate, every gate reopens | @@A3@@ | `scripts/run_formal.sh`, `formal/gate_*.sby` |
-| 4. A debugger attaches to a sleeping chip; gates open during reset | @@A4@@ | tests `attach`, `gl_attach`; check in the testbench |
+| 1. Before layout ≤ 1.2 / 1.6 / 2.4 mW | PASS | 0.63 / 0.63 / 1.15 mW, `scripts/power.sh` |
+| 2. Bit-exact benches, demo and full regression pass; wake-up ≤ 56 cycles | PASS | `scripts/regress.sh --gl`; 54 cycles |
+| 3. Proofs: nothing lost behind a closed gate, every gate reopens | PASS | `scripts/run_formal.sh`, `formal/gate_*.sby` |
+| 4. A debugger attaches to a sleeping chip; gates open during reset | PASS | tests `attach`, `gl_attach`; check in the testbench |
 
 **Where the power went** (mW at 50 MHz, typical chip, before layout, simulated on the synthesized gates over 20 ms at real sensor rates):
 
@@ -66,7 +66,7 @@ the chip itself improved about 6 to 9 times.
 | Synthesis, IHP | Phase 10 | Phase 11 |
 |---|---|---|
 | Whole-chip logic | 104.6 kGE | 104.9 kGE |
-| System-clock slack before layout, typical corner | +6.57 ns | @@SLACK@@ |
+| System-clock slack before layout, typical corner | +6.57 ns | +6.78 ns |
 
 ## The trade-offs
 
@@ -91,7 +91,7 @@ true, nobody can notice that the clock stopped. A solver proves it for every pos
 | Gate | Register bits covered | Time |
 |---|---|---|
 | CPU | 1,906 | about 2 min |
-| Bus, with the real crossbar, debug module and memory interface | @@BUSBITS@@ | 30 s |
+| Bus, with the real crossbar, debug module and memory interface | 1,196 | 30 s |
 | Signal engine | 2,135 | about 2 min |
 | Voice detector | 632 | 5 s |
 | SPI | 425 | 2 s |
