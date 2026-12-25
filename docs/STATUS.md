@@ -1,11 +1,11 @@
 # WSH-1 status
 
-_Last updated: 2026-12-24, Phase 9 session (PR #11 merged into `main`; Phase 9 PR open)._
+_Last updated: 2026-12-25, v2 planning session (PR #12 merged into `main`)._
 
 ## Current phase
-**Phase 9: GF180 port for wafer.space: done, PR open** (branch `phase9-gf180-port`). Same design on `gf180mcuD`, wafer.space full
-slot 1x1, 10 MHz at every corner. Write-up: `docs/09-gf180-port.md`. Not fabricated, no slot booked. Neither release is published yet
-(v1.0: B4, v1.1: B5; both owner actions). Open design gaps on both chips: power (D13), bus register stage (D17), stand-alone boot (D21).
+**Plan for the second design version (v2): written, waiting for owner review** (`docs/10-v2-plan.md`, branch `v2-plan`). It covers boot from flash (D21),
+clock gating (D13) and the slow corner (D17) in phases 10-14, with acceptance criteria. No hardware changed. All phases of the brief (0-9) are merged.
+Neither release is published yet (v1.0: B4, v1.1: B5; both owner actions).
 
 ## Done
 - Phase 0: native toolchain (IIC-OSIC-TOOLS 2026.09 tool layers), Croc baseline to DRC-clean GDS.
@@ -66,8 +66,7 @@ slot 1x1, 10 MHz at every corner. Write-up: `docs/09-gf180-port.md`. Not fabrica
   routed-gate firmware (`gf180/sim_gate.sh`), power (`gf180/power.sh`), release packaging; ADR 0013; phase doc `docs/09-gf180-port.md`. No shared RTL changed.
 
 ## Next
-All phases in the brief are done once the Phase 9 PR is merged and both releases are published. Proposed next step, not in the brief: a **second
-version of the design** with boot (D21), clock gating (D13) and the bus register stage (D17), then one new layout per process. For IHP, start by fixing
+Owner reviews `docs/10-v2-plan.md` and decides D25-D29. Then Phase 10 (boot from flash), one phase per session. For the next IHP layout, start by fixing
 `setDefaultParasitics` (ADR 0012 item 7). To rebuild v1.0 see `docs/08-tapeout-readiness.md`; to rebuild v1.1: `scripts/setup_gf180.sh`,
 `gf180/run_synthesis.sh`, `gf180/run_layout.sh <tag> --skip Magic.DRC` (≈ 4 h), `gf180/signoff.sh <tag>` (≈ 4.5 h), `gf180/sim_gate.sh`, `gf180/power.sh <tag>`,
 `gf180/package_release.sh <tag>`. Run the design-rule checks with nothing else on the machine (up to 5.6 GB per worker).
@@ -121,6 +120,7 @@ OOM-killed and are not yet run.
 | D23 | GF180 memory: 32 of the foundry's own SRAM macros instead of the 2.7× denser community macro that is only partially silicon-verified | ADR 0013 item 2 | risk vs area |
 | D24 | GF180 clock: 10 MHz met at all 9 corners, instead of 50 MHz at the typical corner; microphone at 15.6 kHz | ADR 0013 item 4 | performance |
 | D21 | **New gap: no stand-alone boot.** The CPU waits in the boot ROM for a JTAG host after power-up and after a watchdog reset. Proposal: restart from SRAM after a watchdog reset (sticky reset-cause bit), and boot from SPI flash on a strap | ADR 0012 item 5, readiness gap G3 | product behaviour; RTL change |
+| D25-D29 | **v2 proposals:** boot from SPI flash, also after a watchdog reset (changes D21); boot pins gpio19/gpio31; CPU clock gated in sleep; slow corner needs tools, synthesis recipe and registers together (widens D17), 50 MHz not assured, slower clock as fallback; when to do GF180 v2.1 | `docs/10-v2-plan.md` | scope of v2 |
 | D12 | CI runs quick cocotb suites + one SoC test (< 10 min); full suites, hub demo and Croc tests only in `scripts/regress.sh` | ADR 0009 item 6 | CI scope |
 | D10 | VAD ring: configuration latched when RING_EN goes 0→1; overflow drops one word (+BUS_ERR) and keeps running, a bus error stops the ring; partial word discarded on stop; firmware stops the ring before gating `clk_vad` | ADR 0008 items 4, 6, 7 | bus-master policy |
 
@@ -164,6 +164,7 @@ OOM-killed and are not yet run.
 | 6 (2026-12-20 to 22) | CI | Watchdog gate-level test, download retries, backend job limit: all 9 GitHub checks pass (PR #10) |
 | 7 (2026-12-23) | 8 | Sign-off repeated on the released GDS, post-layout power, IR drop, checklist, pinout, release v1.0 packaged (publishing blocked, B4); found D21 |
 | 8 (2026-12-23 to 24) | 9 | GF180 port: 6 layout runs (wire calibration, SRAM clock edges, pad edges, one Metal3 rule, unseen nets), final run `f6` signed off |
+| 9 (2026-12-25) | plan | PR #12 merged; v2 plan from measurements on the v1.0 layout: power by block, slow-corner causes |
 
 ## Phase 2 test status
 | Check | Result |
