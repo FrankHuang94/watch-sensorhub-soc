@@ -108,6 +108,8 @@ the debugger sends no new command during the few ticks in which its own previous
 3. **The power measurement missed two of three sensor reads.** Its 20 ms window closed on exactly the tick at which the motion sensor is read. It has been like that since Phase 6. The effect on v1's numbers was negligible, because v1 burned the
    same power with or without a sample. The window now starts 1 ms later and contains all three.
 4. **The GPIO block could not sleep,** because the microphone and SPI data came in through its input stage. They now have their own.
+5. **The layout tool got stuck.** To save clock power, it merges neighbouring flip-flops into cells of two or four, and looks for the best grouping without a time limit. With the new clock branches one group was too hard, and
+   GitHub's layout check ran for 5 hours without a result. Smaller groups (80 instead of 500 flip-flops) finish in half a minute and are about as good.
 
 ## What is not covered
 

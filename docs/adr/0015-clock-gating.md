@@ -42,4 +42,7 @@ What the proof rests on:
 - **`mcycle` does not count while the CPU sleeps.** Firmware that measures time must use the always-on timer.
 - With its `PERIPH_EN` bit cleared, the UART cannot receive or finish sending during sleep, GPIO edges are not seen and Croc's timer pauses. Firmware must call `uart_write_flush()` before `wfi`.
 - While a debugger is attached (`dmactive` = 1), the bus stays clocked. Power must be measured without one.
+- **The layout script limits flip-flop merging to groups of 80** (`cluster_flops -max_split_size 80`, default 500). The tool solves each group exactly, without a time limit; with the new clock branches one group never
+  finished, and GitHub's layout job ran into its 5-hour limit on PR #15. Run time depends on luck above about 100: size 350 took over 300 s, 250 took 51 s, 150 took 191 s, 80 took 35 s. Merging is about as good
+  (2,583 flip-flop cells, against 2,497 in the Phase 10 layout).
 - A layout now has ten clock branches instead of five; the clock tree must balance them (Phases 12 and 13).

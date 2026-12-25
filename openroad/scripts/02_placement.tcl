@@ -89,7 +89,9 @@ save_checkpoint 02-02_${proj_name}.gpl1
 # (with the default clock_power_weight 0 nothing is merged)
 # All merged flops of a module must share one reset net (true for croc)
 utl::report "Cluster flops"
-cluster_flops -clock_power_weight 5
+# WSH-1 (ADR 0015): groups of at most 80 flops (tool default 500). Each group goes to an exact solver
+# without a time limit; with the ten gated clocks of Phase 11 a larger group can keep it busy for hours.
+cluster_flops -clock_power_weight 5 -max_split_size 80
 report_metrics "02-02_${proj_name}.gpl1_mbff"
 save_checkpoint 02-02_${proj_name}.gpl1_mbff
 
