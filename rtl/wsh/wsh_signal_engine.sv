@@ -6,17 +6,18 @@
 // Bit-exact implementation of model/engine.py, model/activity.py, model/ppg.py.
 //
 // One datapath is time-shared by two channel contexts (ADR 0003):
-//   IDLE  pick a pending sample (IMU first). IMU: magnitude + wrist-raise update.
+//   IDLE  pick a pending sample (IMU first). IMU: magnitude + gravity estimate.
 //         PPG: pair averaging (first sample of a pair only accumulates) + invert.
-//   DC    baseline EMA, high-pass output, push into the channel's FIR delay line
+//   DC    baseline EMA, high-pass output, push into the channel's FIR delay line.
+//         IMU: wrist-raise update.
 //   MAC   8 cycles on the single shared 18 x 12 multiplier
 //   RND   round/saturate the filter sum; threshold and refractory time for this sample
 //   PEAK  peak detector
-//   QUAL  step qualification or IBI lock logic
+//   QUAL  envelope update; step qualification or IBI lock logic
 //   DIV   24-cycle restoring divider for BPM (PPG, only on accepted locked beats)
 //   FIN   commit events/IRQs, emit the debug trace of every stage
 // A sample takes ~14 cycles (~38 with the divider); samples arrive every 20 ms.
-// RND, PEAK and QUAL were one cycle until ADR 0016 (slow-corner timing).
+// RND, PEAK and QUAL were one cycle, and IDLE did the wrist raise, until ADR 0016 (slow-corner timing).
 //
 // Parameters are read live from the registers; change filter coefficients only
 // between samples (STATUS.BUSY = 0) or with the channel disabled.
@@ -245,7 +246,8 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
     return v[15] ? 17'(-$signed({v[15], v})) : {1'b0, v};
   endfunction
 
-  // wrist-raise update (model/activity.py _wrist), evaluated when an IMU sample starts
+  // wrist-raise update (model/activity.py _wrist): gravity when an IMU sample starts, the rest one
+  // cycle later on the registered gravity and magnitude
   logic signed [24:0] g_cur [3], g_new [3];
   logic signed [16:0] gx, gy, gz;
   logic [12:0] t_down_n;
@@ -260,9 +262,9 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
       g_cur[i] = g_init_q ? g_acc_q[i] : (25'(a[i]) <<< 8);
       g_new[i] = g_cur[i] + (((25'(a[i]) <<< 8) - g_cur[i]) >>> g_shift);
     end
-    gx = 17'(g_new[0] >>> 8);
-    gy = 17'(g_new[1] >>> 8);
-    gz = 17'(g_new[2] >>> 8);
+    gx = 17'(g_acc_q[0] >>> 8);
+    gy = 17'(g_acc_q[1] >>> 8);
+    gz = 17'(g_acc_q[2] >>> 8);
     if (gz < $signed({1'b0, wr_z_lo})) begin
       t_down_n  = '0;
       armed_mid = 1'b1;
@@ -275,8 +277,8 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
     up    = gz > $signed({1'b0, wr_z_hi}) &&
             (gx < 0 ? -gx : gx) < $signed({1'b0, wr_xy_max}) &&
             (gy < 0 ? -gy : gy) < $signed({1'b0, wr_xy_max});
-    still = ($signed({1'b0, mag}) - 18'sd4096 < 0 ? 18'sd4096 - $signed({1'b0, mag})
-                                                   : $signed({1'b0, mag}) - 18'sd4096)
+    still = ($signed({1'b0, mag_q}) - 18'sd4096 < 0 ? 18'sd4096 - $signed({1'b0, mag_q})
+                                                   : $signed({1'b0, mag_q}) - 18'sd4096)
             < $signed({2'b0, wr_mot_max});
     win_diff = $signed({2'b0, t_down_n}) - $signed({7'b0, hold_mid});
     wr_evt  = 1'b0;
@@ -351,19 +353,19 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
                ({4'b0, interval} << 4) < {4'b0, avg_q - (avg_q >> gate_sh)};
     ok       = (interval >= f_refr_q) && !veto;
     is_peak  = cond && ok;
-    env_n    = cur.env;
-    since_n  = since1;
-    if (is_peak) begin
-      env_n   = 18'($signed({1'b0, cur.env}) + ($signed({1'b0, prom} - {2'b0, cur.env}) >>> cfg[ch_q].env_attack));
-      since_n = age_n;
-    end else begin
-      env_n   = cur.env - (cur.env >> cfg[ch_q].env_decay);
-    end
+    since_n  = is_peak ? age_n : since1;
     if (cond) begin                     // restart the search (accepted or not)
       trough_n = lp;
       cand_n   = lp;
       age_n    = '0;
     end
+  end
+
+  // ---- envelope update, cycle QUAL on the registered peak
+  always_comb begin
+    if (f_peak_q) env_n = 18'($signed({1'b0, cur.env}) +
+                              ($signed({1'b0, f_prom_q} - {2'b0, cur.env}) >>> cfg[ch_q].env_attack));
+    else          env_n = cur.env - (cur.env >> cfg[ch_q].env_decay);
   end
 
   // ---- IMU step qualification (model/activity.py _steps), cycle QUAL on the registered peak
@@ -530,11 +532,6 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
             mag_q <= mag;
             g_init_q <= 1'b1;
             for (int i = 0; i < 3; i++) g_acc_q[i] <= g_new[i];
-            t_down_q <= t_down_n;
-            hold_q   <= hold_n;
-            armed_q  <= armed_n;
-            wr_evt_q <= wr_evt;
-            if (wr_evt) wr_count_q <= wr_count_q + 16'd1;
             state_q <= SDc;
           end else if (ppg_pend_q && r_ctrl[1]) begin
             ppg_pend_q <= (ppg_valid_i && r_ctrl[1]);
@@ -554,6 +551,13 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
         end
 
         SDc: begin
+          if (!ch_q) begin
+            t_down_q <= t_down_n;
+            hold_q   <= hold_n;
+            armed_q  <= armed_n;
+            wr_evt_q <= wr_evt;
+            if (wr_evt) wr_count_q <= wr_count_q + 16'd1;
+          end
           ctx_q[ch_q].dc_init <= 1'b1;
           ctx_q[ch_q].dc_acc  <= dc_new;
           ctx_q[ch_q].dl      <= {cur.dl[6:0], hp};
@@ -582,13 +586,13 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
           ctx_q[ch_q].cand     <= cand_n;
           ctx_q[ch_q].cand_age <= age_n;
           ctx_q[ch_q].since    <= since_n;
-          ctx_q[ch_q].env      <= env_n;
           f_peak_q <= is_peak;
           f_dt_q   <= is_peak ? interval : '0;
           f_prom_q <= is_peak ? prom : '0;
           state_q  <= SQual;
         end
         SQual: begin
+          ctx_q[ch_q].env <= env_n;
           if (!ch_q) begin
             walking_q    <= walking_n;
             run_len_q    <= run_len_n;

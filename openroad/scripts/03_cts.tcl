@@ -74,7 +74,7 @@ report_metrics "03_${proj_name}.cts_unrepaired"
 
 # Repair all setup timing
 utl::report "Repair setup"
-repair_timing -setup -verbose
+repair_timing -setup -setup_margin $setupMargin -verbose
 
 # Place inserted cells
 utl::report "Detailed placement"

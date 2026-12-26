@@ -93,6 +93,10 @@ proc setDefaultParasitics {} {
 	foreach layer {Metal2 Metal3 Metal4} {set_layer_rc -layer $layer -resistance 0.000515 -capacitance $c}
 }
 
+# WSH-1 (Phase 12, ADR 0016): timing repair aims for this much setup margin (ns) instead of stopping at
+# zero, so that the last steps of the layout do not end below it
+set setupMargin [expr {[info exists ::env(WSH_SETUP_MARGIN)] ? $::env(WSH_SETUP_MARGIN) : 0.8}]
+
 # Tie cell pins
 set tieHiPin "TIEHI/Y"
 set tieLoPin "TIELO/Y"
