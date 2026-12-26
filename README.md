@@ -51,7 +51,7 @@ flowchart LR
 | Event to wake pin | 2 clock cycles (40 ns) | ≤ 2 | ✅ |
 | Sensor-hub logic / whole chip | ≈ 48 / 103.7 kGE | ≤ 60 kGE for the hub | ✅ |
 | Clock, typical corner, after layout | 50 MHz, +0.28 ns to spare | 50 MHz | ✅ |
-| Clock, slow corner (1.08 V, 125 °C) | about 31 MHz | not a sign-off corner | ⚠️ |
+| Clock, slow corner (1.08 V, 125 °C) | v1.0: about 31 MHz; v2 trial layout: 50 MHz, +0.80 ns to spare | v2: 50 MHz | ⚠️ |
 | Design rules (full deck) / layout versus schematic | 0 required-rule violations / match | clean | ✅ |
 | Power after layout: idle / sensing / listening | 5.97 / 8.09 / 9.25 mW | 1.5 / 2.0 / 3.0 mW | ❌ |
 
@@ -118,6 +118,7 @@ Each write-up explains what was built, the trade-offs with numbers, what broke, 
 | [10](docs/10-v2-plan.md) | Plan for the second design version (v2): boot, power, slow corner |
 | [11](docs/11-flash-boot.md) | v2: starting without a debugger, from a flash chip |
 | [12](docs/12-clock-gating.md) | v2: stopping the clocks of idle blocks |
+| [13](docs/13-slow-corner.md) | v2: 50 MHz for the slowest chips too |
 
 Reference: [register map](docs/regmap.md) · [verification plan](docs/verification-plan.md) ·
 [decision records](docs/adr) · [project status](docs/STATUS.md) · [Croc's own README](docs/croc-README.md)

@@ -20,18 +20,30 @@ set pdk_io_lef    ../technology/lef
 set pdk_pad_lef   ../technology/lef
 
 # LIB
-define_corners tt ff
+# WSH-1 (Phase 12, ADR 0016): WSH_SLOW_CORNER=1 adds corner "ss" (1.08 V, 125 C) for cells, pads and
+# SRAMs, so that placement, clock tree and routing repair see it. run_backend.sh sets it. The cell
+# library comes from scripts/fetch_pdk_extras.sh (same pinned archive as the typical one).
+set slow_corner [expr {[info exists ::env(WSH_SLOW_CORNER)] && $::env(WSH_SLOW_CORNER)}]
+set pdk_slow_cells ../build/pdk_extra/ez130_8t_ss_1p08v_125c.lib
+if {$slow_corner && ![file exists $pdk_slow_cells]} {
+	utl::error FLW 12 "$pdk_slow_cells is missing: run scripts/fetch_pdk_extras.sh, or set WSH_SLOW_CORNER=0"
+}
+define_corners {*}[expr {$slow_corner ? {tt ff ss} : {tt ff}}]
 
 puts "Init standard cells"
 # WSH-1: WSH_STDCELL_TT_LIB swaps the standard-cell library of corner "tt" (e.g. the
 # slow corner ez130_8t_ss_1p08v_125c.lib for scripts/sta_postroute.tcl); default unchanged
 read_liberty -corner tt [expr {[info exists ::env(WSH_STDCELL_TT_LIB)] ? $::env(WSH_STDCELL_TT_LIB) : "${pdk_cells_lib}/ez130_8t_tt_1p20v_25c.lib"}]
 read_liberty -corner ff ${pdk_cells_lib}/ez130_8t_ff_1p32v_m40c.lib
+if {$slow_corner} {read_liberty -corner ss $pdk_slow_cells}
 
 puts "Init IO cells"
 # WSH-1 (Phase 8): WSH_IO_TT_LIB and WSH_SRAM_TT_LIBS (glob pattern) do the same for pads and SRAMs
 read_liberty -corner tt [expr {[info exists ::env(WSH_IO_TT_LIB)] ? $::env(WSH_IO_TT_LIB) : "${pdk_io_lib}/sg13cmos5l_io_typ_1p2V_3p3V_25C.lib"}]
 read_liberty -corner ff ${pdk_io_lib}/sg13cmos5l_io_fast_1p32V_3p6V_m40C.lib
+if {$slow_corner} {
+	read_liberty -corner ss ../ihp13/sg13cmos5l/libs.ref/sg13cmos5l_io/lib/sg13cmos5l_io_slow_1p08V_3p0V_125C.lib
+}
 
 puts "Init SRAM macros"
 foreach file [glob [expr {[info exists ::env(WSH_SRAM_TT_LIBS)] ? $::env(WSH_SRAM_TT_LIBS) : "$pdk_sram_lib/RM_IHPSG13*_typ_1p20V_25C.lib"}]] {
@@ -40,6 +52,10 @@ foreach file [glob [expr {[info exists ::env(WSH_SRAM_TT_LIBS)] ? $::env(WSH_SRA
 
 foreach file [glob -directory $pdk_sram_lib RM_IHPSG13*_fast_1p32V_m55C.lib] {
 	read_liberty -corner ff "$file"
+	if {$slow_corner} {
+		set n [string map {_fast_1p32V_m55C _slow_1p08V_125C} [file tail $file]]
+		read_liberty -corner ss ../ihp13/sg13g2/ihp-sg13g2/libs.ref/sg13g2_sram/lib/$n
+	}
 }
 
 puts "Init tech-lef"
@@ -72,8 +88,14 @@ proc setDefaultParasitics {} {
 	set_wire_rc -clock  -resistance $r -capacitance $c
 	set_wire_rc -signal -resistance $r -capacitance $c
 	# estimate_parasitics -global_routing uses per-layer values instead
-	foreach layer {Metal2 Metal3 Metal4} {set_layer_rc -layer $layer -capacitance $c}
+	# (0.515 ohm/um is the LEF's sheet resistance at minimum width; vias come from the LEF.
+	# Without -resistance, set_layer_rc sets it to zero: ADR 0012 item 7, fixed in ADR 0016.)
+	foreach layer {Metal2 Metal3 Metal4} {set_layer_rc -layer $layer -resistance 0.000515 -capacitance $c}
 }
+
+# WSH-1 (Phase 12, ADR 0016): timing repair aims for this much setup margin (ns) instead of stopping at
+# zero, so that the last steps of the layout do not end below it
+set setupMargin [expr {[info exists ::env(WSH_SETUP_MARGIN)] ? $::env(WSH_SETUP_MARGIN) : 0.8}]
 
 # Tie cell pins
 set tieHiPin "TIEHI/Y"

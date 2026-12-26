@@ -103,7 +103,7 @@ repair_design -verbose
 save_checkpoint 02-02_${proj_name}.gpl1_fix
 
 utl::report "Repair setup"
-repair_timing -setup -verbose
+repair_timing -setup -setup_margin $setupMargin -verbose
 save_checkpoint 02-02_${proj_name}.gpl1_repaired
 
 # Actual global placement with routability and timing driven

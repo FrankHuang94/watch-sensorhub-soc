@@ -4,13 +4,22 @@
 //
 // Facts about the bus that make the clock-gate claims of gate_bus.sby provable by induction. They are
 // proven together with those claims, not assumed: every answer comes exactly one cycle after its grant,
-// and managers, crossbar and subordinates agree on what is outstanding.
+// or two where a register stage (i_cut_periph, i_cut_user) holds the request in between, and managers, crossbar and subordinates agree on what is outstanding.
 module gate_bus_inv import croc_pkg::*, user_pkg::*; (input logic clk_i, input logic rst_ni);
   // answers each manager waits for: 0 ring writer, 1 debug module, 2 core data, 3 core instructions
   logic [NumXbarManagers-1:0] waiting;
   assign waiting = {i_croc.i_core_wrap.icnt[0], i_croc.i_core_wrap.dcnt[0], i_croc.dbg_wait_q, i_user.i_vad.outstanding_q};
   logic [NumXbarSubordinates-1:0] answers;  // subordinate answers in this cycle
+  logic [NumXbarSubordinates-1:0] held;     // request waiting in the register stage: answer due in the next cycle
+  logic [NumXbarSubordinates-1:0] due;      // answered now or held
   logic [NumXbarSubordinates-1:0][1:0] head;  // to which manager
+  always_comb begin
+    held = '0;
+    held[XbarPeriph] = i_croc.i_cut_periph.full_q;
+    held[XbarUser]   = i_croc.i_cut_user.full_q;
+    due  = answers | held;
+  end
+  always_ff @(posedge clk_i) if (rst_ni) assert ((answers & held) == '0);
 
   // The one assumption about the debugger: no new command while the debug module's own bus request waits
   // for its grant. A command takes more than 40 JTAG clocks, a grant a few system clocks. (Without it, switching
@@ -31,7 +40,7 @@ module gate_bus_inv import croc_pkg::*, user_pkg::*; (input logic clk_i, input l
     always_ff @(posedge clk_i) if (rst_ni) begin
       assert (in_flight == {1'b0, waiting[m]});
       assert (32'(sel) < NumXbarSubordinates);
-      if (waiting[m]) assert (answers[sel] && head[sel] == 2'(m));
+      if (waiting[m]) assert (due[sel] && head[sel] == 2'(m));
     end
   end
 
@@ -40,16 +49,16 @@ module gate_bus_inv import croc_pkg::*, user_pkg::*; (input logic clk_i, input l
     assign answers[s] = i_croc.all_sbr_obi_rsp[s].rvalid;
     assign head[s]    = i_croc.i_main_xbar.gen_mux[s].i_mux.response_id;
     always_ff @(posedge clk_i) if (rst_ni) begin
-      assert (cnt == {1'b0, answers[s]});
+      assert (cnt == {1'b0, due[s]});
       assert ((i_croc.i_main_xbar.gen_mux[s].i_mux.gen_no_id_assign.i_fifo.write_pointer_q ^
-               i_croc.i_main_xbar.gen_mux[s].i_mux.gen_no_id_assign.i_fifo.read_pointer_q) == answers[s]);
-      if (answers[s]) assert (waiting[head[s]]);
+               i_croc.i_main_xbar.gen_mux[s].i_mux.gen_no_id_assign.i_fifo.read_pointer_q) == due[s]);
+      if (due[s]) assert (waiting[head[s]]);
     end
   end
   for (genvar m = 0; m < NumXbarManagers; m++) begin : gen_ms
     for (genvar s = 0; s < NumXbarSubordinates; s++) begin : gen_sel
       always_ff @(posedge clk_i) if (rst_ni) begin
-        if (answers[s] && head[s] == 2'(m)) assert (i_croc.i_main_xbar.gen_demux[m].i_demux.select_q == s);
+        if (due[s] && head[s] == 2'(m)) assert (i_croc.i_main_xbar.gen_demux[m].i_demux.select_q == s);
       end
     end
   end

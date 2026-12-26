@@ -82,8 +82,10 @@ utl::report "Perform buffer insertion..."
 repair_design -verbose
 
 utl::report "Repair setup and hold violations..."
-repair_timing -setup -verbose -repair_tns 100
-repair_timing -hold -hold_margin 0.1 -verbose -repair_tns 100
+repair_timing -setup -setup_margin $setupMargin -verbose -repair_tns 100
+# WSH-1 (ADR 0016): 0.13 ns hold margin (Croc: 0.1). Above 0.14 ns the plain flop-to-flop paths start to
+# count: 0.2 ns took 6,272 buffers instead of 672
+repair_timing -hold -hold_margin 0.13 -verbose -repair_tns 100
 
 utl::report "GRT incremental..."
 # Run to get modified net by DPL
@@ -103,6 +105,12 @@ estimate_parasitics -global_routing
 report_metrics "04-01_${proj_name}.grt_repaired"
 save_checkpoint 04-01_${proj_name}.grt_repaired
 report_image "04-01_${proj_name}.grt_repaired" true true false true
+
+# WSH-1 (Phase 12): a trial layout stops here, before the hours of detailed routing
+if {[info exists ::env(WSH_STOP_AFTER_GRT)] && $::env(WSH_STOP_AFTER_GRT)} {
+    utl::report "WSH_STOP_AFTER_GRT: trial layout done"
+    exit
+}
 
 
 utl::report "###############################################################################"

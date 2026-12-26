@@ -37,7 +37,10 @@ puts "Clocks..."
 set TCK_SYS [expr {[info exists ::env(TCK_SYS_NS)] ? $::env(TCK_SYS_NS) : 20.0}]
 create_clock -name clk_sys -period $TCK_SYS [get_ports clk_i]
 
-set TCK_JTG 25.0
+# WSH-1 (Phase 12, ADR 0016): 25 MHz instead of Croc's 40 MHz. TDO leaves on the falling edge, so its path
+# through the pad (5 ns alone at the slow corner) has half a period: 40 MHz was missed by 1.5 ns, 30 MHz by
+# 0.8 ns.
+set TCK_JTG 40.0
 create_clock -name clk_jtg -period $TCK_JTG [get_ports jtag_tck_i]
 
 set TCK_RTC 50.0
@@ -80,10 +83,12 @@ puts "CDC/Sync..."
 # An (optional) lower delay is better for metastability recovery -> 3ns as a reasonable goal
 
 ## Constrain `cdc_2phase` for DMI request
-set_max_delay 3.0 -from $JTAG_ASYNC_REQ_START -to $JTAG_ASYNC_REQ_END -ignore_clock_latency
+# WSH-1 (ADR 0016): 6 ns instead of Croc's 3 ns: the same 30 % of the system clock period, at 50 MHz
+# instead of 100 MHz. 3 ns is not reachable at the slow corner.
+set_max_delay 6.0 -from $JTAG_ASYNC_REQ_START -to $JTAG_ASYNC_REQ_END -ignore_clock_latency
 
 # Constrain `cdc_2phase` for DMI response
-set_max_delay 3.0 -from $JTAG_ASYNC_RSP_START -to $JTAG_ASYNC_RSP_END -ignore_clock_latency
+set_max_delay 6.0 -from $JTAG_ASYNC_RSP_START -to $JTAG_ASYNC_RSP_END -ignore_clock_latency
 
 
 #############
