@@ -58,6 +58,7 @@ sources:
       # WSH-1 sensor-hub blocks
       - rtl/wsh/wsh_idle_gate.sv
       - rtl/wsh/wsh_obi_reg.sv
+      - rtl/wsh/wsh_obi_req_cut.sv
       - rtl/wsh/wsh_clkctl.sv
       - rtl/wsh/wsh_pinmux.sv
       - rtl/wsh/wsh_aon_timer.sv

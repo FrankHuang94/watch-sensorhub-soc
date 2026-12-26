@@ -104,6 +104,12 @@ report_metrics "04-01_${proj_name}.grt_repaired"
 save_checkpoint 04-01_${proj_name}.grt_repaired
 report_image "04-01_${proj_name}.grt_repaired" true true false true
 
+# WSH-1 (Phase 12): a trial layout stops here, before the hours of detailed routing
+if {[info exists ::env(WSH_STOP_AFTER_GRT)] && $::env(WSH_STOP_AFTER_GRT)} {
+    utl::report "WSH_STOP_AFTER_GRT: trial layout done"
+    exit
+}
+
 
 utl::report "###############################################################################"
 utl::report "# 04-02: Detailed Route"

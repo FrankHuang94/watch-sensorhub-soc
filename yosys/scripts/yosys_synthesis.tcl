@@ -108,6 +108,16 @@ yosys clean -purge
 yosys write_verilog -norename -noexpr ${tmp_dir}/${proj_name}_yosys_abstract.v
 yosys tee -q -o "${rep_dir}/${proj_name}_abstract.rpt" stat -width -tech cmos
 
+# WSH-1 (Phase 12, ADR 0016): synthesis recipe, see the mapping step below. "mixed" is the default for
+# IHP 130 nm; the GF180 port (10 MHz) keeps "area".
+set gf180  [expr {[info exists ::env(WSH_TECH)] && $::env(WSH_TECH) eq "gf180"}]
+set recipe [expr {[info exists ::env(WSH_SYN_ABC)] ? $::env(WSH_SYN_ABC) : ($gf180 ? "area" : "mixed")}]
+# Carry structure of the adders outside the sensor hub, for "mixed": kogge-stone (fastest), sklansky,
+# han-carlson, or brent-kung (Yosys' own, used by the other recipes).
+set adder [expr {[info exists ::env(WSH_SYN_ADDER)] ? $::env(WSH_SYN_ADDER) : "kogge-stone"}]
+if {$recipe eq "mixed" && $adder ne "brent-kung"} {
+    yosys techmap -map +/techmap.v -map +/choices/$adder.v * user_domain* wsh_* %u %d
+}
 yosys techmap
 yosys opt -fast
 yosys clean -purge
@@ -150,18 +160,29 @@ yosys dfflibmap {*}$tech_cells_args
 
 # then perform bit-level optimization and mapping on all combinational clouds in ABC
 # target period (per optimized block/module) in picoseconds
-# WSH-1 (ADR 0010): 50 MHz and the area-oriented ABC recipe by default.
-# WSH_SYN_PERIOD_PS overrides the period; WSH_SYN_ABC=delay selects Croc's recipe.
+# WSH-1 (ADR 0010): 50 MHz; WSH_SYN_PERIOD_PS overrides the period.
 set period_ps [expr {[info exists ::env(WSH_SYN_PERIOD_PS)] ? $::env(WSH_SYN_PERIOD_PS) : 20000}]
-# abc-area.script: WSH-1 area-oriented recipe (ABC standard liberty flow: choices, area-recovering
-# mapping to the delay target, buffering, sizing; ADR 0010). abc-opt.script: Croc, delay-oriented.
-set abc_recipe [expr {[info exists ::env(WSH_SYN_ABC)] && $::env(WSH_SYN_ABC) eq "delay" ? "scripts/abc-opt.script" : "scripts/abc-area.script"}]
-puts "using: period_ps  = $period_ps, ABC recipe = $abc_recipe"
-# pre-process abc file (written to tmp directory)
-set abc_comb_script   [processAbcScript $abc_recipe]
-# call ABC
-yosys abc {*}$tech_cells_args -D $period_ps -script $abc_comb_script -constr $abc_constr {*}$dont_use_args -showtmp
-
+# WSH_SYN_ABC: "area" = abc-area.script everywhere (WSH-1 area-oriented recipe: choices, area-recovering
+# mapping to the delay target, buffering, sizing; ADR 0010). "delay" = Croc's abc-opt.script everywhere.
+# "mixed" = Croc's recipe for the CPU, bus and peripherals, area recipe for the sensor hub (user_domain);
+# WSH_SYN_SPEED_PS is the target of the speed part: 10 ns at the typical corner is about 16 ns at the slow one.
+puts "using: period_ps  = $period_ps, ABC recipe = $recipe"
+proc runAbc {script ps args} {
+    global tech_cells_args abc_constr dont_use_args
+    # pre-process abc file (written to tmp directory)
+    yosys abc {*}$tech_cells_args -D $ps -script [processAbcScript $script] -constr $abc_constr \
+              {*}$dont_use_args -showtmp {*}$args
+}
+switch $recipe {
+    area    { runAbc scripts/abc-area.script $period_ps }
+    delay   { runAbc scripts/abc-opt.script $period_ps }
+    mixed   {
+        set speed_ps [expr {[info exists ::env(WSH_SYN_SPEED_PS)] ? $::env(WSH_SYN_SPEED_PS) : 10000}]
+        runAbc scripts/abc-area.script $period_ps user_domain*
+        runAbc scripts/abc-opt.script  $speed_ps  * user_domain* %d
+    }
+    default { error "WSH_SYN_ABC: unknown recipe $recipe" }
+}
 yosys clean -purge
 
 

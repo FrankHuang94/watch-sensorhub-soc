@@ -146,16 +146,39 @@ module croc_domain import croc_pkg::*; #(
   assign xbar_error_obi_req          = all_sbr_obi_req[XbarError];
   assign all_sbr_obi_rsp[XbarError]  = xbar_error_obi_rsp;
 
-  assign xbar_periph_obi_req         = all_sbr_obi_req[XbarPeriph];
-  assign all_sbr_obi_rsp[XbarPeriph] = xbar_periph_obi_rsp;
+  logic clk_bus;   // clk_i while a bus manager is awake (see the clock gates below)
+
+  // WSH-1 (ADR 0016): register stage on the way to the peripherals and to the sensor hub (below)
+  wsh_obi_req_cut #(
+    .obi_req_t    ( sbr_obi_req_t    ),
+    .obi_rsp_t    ( sbr_obi_rsp_t    ),
+    .obi_a_chan_t ( sbr_obi_a_chan_t )
+  ) i_cut_periph (
+    .clk_i ( clk_bus ),
+    .rst_ni,
+    .req_i ( all_sbr_obi_req[XbarPeriph] ),
+    .rsp_o ( all_sbr_obi_rsp[XbarPeriph] ),
+    .req_o ( xbar_periph_obi_req         ),
+    .rsp_i ( xbar_periph_obi_rsp         )
+  );
 
   for (genvar i = 0; i < NumSramBanks; i++) begin : gen_xbar_sbr_connect
     assign xbar_mem_bank_obi_req[i]     = all_sbr_obi_req[XbarBank0+i];
     assign all_sbr_obi_rsp[XbarBank0+i] = xbar_mem_bank_obi_rsp[i];
   end
 
-  assign user_sbr_obi_req_o          = all_sbr_obi_req[XbarUser];
-  assign all_sbr_obi_rsp[XbarUser]   = user_sbr_obi_rsp_i;
+  wsh_obi_req_cut #(
+    .obi_req_t    ( sbr_obi_req_t    ),
+    .obi_rsp_t    ( sbr_obi_rsp_t    ),
+    .obi_a_chan_t ( sbr_obi_a_chan_t )
+  ) i_cut_user (
+    .clk_i ( clk_bus ),
+    .rst_ni,
+    .req_i ( all_sbr_obi_req[XbarUser] ),
+    .rsp_o ( all_sbr_obi_rsp[XbarUser] ),
+    .req_o ( user_sbr_obi_req_o        ),
+    .rsp_i ( user_sbr_obi_rsp_i        )
+  );
 
 
   // -----------------
@@ -229,7 +252,7 @@ module croc_domain import croc_pkg::*; #(
   // user domain's ring writer. While none is, the bus, the memory interface, the debug module and
   // all registers behind the bus get no clock. The condition comes straight from a few registers,
   // so no address or request path ends in a clock gate.
-  logic core_awake, dbg_awake, dmactive, clk_bus, clk_uart, clk_gpio, clk_timer;
+  logic core_awake, dbg_awake, dmactive, clk_uart, clk_gpio, clk_timer;
   logic dmi_rst_n, dmi_req_valid, dmi_req_ready, dmi_resp_valid, dmi_resp_ready;
   // dbg_wait_q: a debugger may switch the debug module off (dmactive = 0) while its bus access is
   // still under way; the clocks have to stay until the answer has arrived.

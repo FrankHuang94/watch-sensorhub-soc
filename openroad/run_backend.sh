@@ -40,6 +40,14 @@ if [[ "$DRYRUN" -eq 0 && -z "${XDG_RUNTIME_DIR:-}" ]]; then
 fi
 
 
+# WSH-1 (Phase 12, ADR 0016): the layout steps also see the slow corner (1.08 V, 125 C).
+# WSH_SLOW_CORNER=0 restores Croc's typical + fast pair.
+export WSH_SLOW_CORNER="${WSH_SLOW_CORNER:-1}"
+if [[ "$DRYRUN" -eq 0 && "$WSH_SLOW_CORNER" == 1 ]]; then
+  ../scripts/fetch_pdk_extras.sh
+fi
+
+
 ##############################
 # Helper Functions (inline)
 ##############################

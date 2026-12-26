@@ -37,7 +37,10 @@ puts "Clocks..."
 set TCK_SYS [expr {[info exists ::env(TCK_SYS_NS)] ? $::env(TCK_SYS_NS) : 20.0}]
 create_clock -name clk_sys -period $TCK_SYS [get_ports clk_i]
 
-set TCK_JTG 25.0
+# WSH-1 (Phase 12, ADR 0016): 30 MHz instead of Croc's 40 MHz. TDO leaves on the falling edge, so its path
+# through the pad has half a period; at the slow corner that missed 40 MHz by 1.5 ns. 30 MHz is the fastest
+# clock of common USB debug adapters (FTDI high-speed).
+set TCK_JTG 33.3
 create_clock -name clk_jtg -period $TCK_JTG [get_ports jtag_tck_i]
 
 set TCK_RTC 50.0
