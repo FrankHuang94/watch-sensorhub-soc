@@ -48,4 +48,11 @@ What the proof rests on:
 - **Placement density 0.50 instead of 0.55** (ADR 0011 item 5), and two free sites instead of one on each side of `AOI221` and `AND4` gates. With 0.55 the next run on PR #15 stopped at 7 routing violations after 42 passes, all in one spot
   of about 25 µm in the signal engine's configuration selector: 188 pins in a tile whose median is 86. The hold buffers for the new clock branches (398, Phase 10: 110) are not involved: none is near that spot.
   At 0.50 the tile has 155 pins. Wider spacing alone did not help, because global placement ignores it.
+- **Room kept free at the SRAM corners in global routing** (`04_routing.tcl`). At 0.50 that spot routed, but
+  the run stopped at 3 violations after 45 passes, on GitHub and on the VM alike. At pass 15, 156 of the 189
+  violations left were at one corner of the lower SRAM, where its power ring turns. The global router does
+  not see how little room is left there. `set_global_routing_region_adjustment` now marks 60 % of
+  Metal2-4 as used in a 25 µm square at each SRAM corner that faces the logic. In the wiring plan, 119 nets
+  instead of 151 pass the bad corner; timing before detailed routing is unchanged (+0.01 ns setup, 0 hold
+  violations).
 - A layout now has ten clock branches instead of five; the clock tree must balance them (Phases 12 and 13).

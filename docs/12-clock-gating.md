@@ -112,6 +112,9 @@ the debugger sends no new command during the few ticks in which its own previous
    GitHub's layout check ran for 5 hours without a result. Smaller groups (80 instead of 500 flip-flops) finish in half a minute and are about as good.
 6. **Then one spot would not route.** The next run got down to 7 wiring violations, all within about 25 µm in the signal engine, where a selector packs twice the usual number of pins. The remedy was to place all cells a little
    less densely (50 % instead of 55 %).
+   That moved the problem: three violations stayed at a corner of the lower memory block, where its power
+   ring leaves little room for wires. The wiring plan now treats the area around those corners as mostly
+   full, so fewer wires go there (119 instead of 151).
 
 ## What is not covered
 
