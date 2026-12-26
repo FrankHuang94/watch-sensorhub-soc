@@ -115,6 +115,11 @@ the debugger sends no new command during the few ticks in which its own previous
    That moved the problem: three violations stayed at a corner of the lower memory block, where its power
    ring leaves little room for wires. The wiring plan now treats the area around those corners as mostly
    full, so fewer wires go there (119 instead of 151).
+7. **The last five violations were our own clock wires.** By default the layout tool keeps double spacing around
+   the top wires of every clock tree. Each gated branch counts as a tree, so 25 wires now had that rule, some of
+   them in cell rows too dense for it. All five violations left were on those wires, so we switched the rule off.
+   Timing before detailed routing did not change. The cost is that a neighbouring signal can now disturb a clock
+   wire slightly, which the final timing check (Phase 13) has to cover.
 
 ## What is not covered
 

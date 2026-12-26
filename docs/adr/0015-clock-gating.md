@@ -55,4 +55,12 @@ What the proof rests on:
   Metal2-4 as used in a 25 µm square at each SRAM corner that faces the logic. In the wiring plan, 119 nets
   instead of 151 pass the bad corner; timing before detailed routing is unchanged (+0.01 ns setup, 0 hold
   violations).
+- **No double-spacing rule on clock nets** (`clock_tree_synthesis -apply_ndr none` in `03_cts.tcl`). With room
+  at the corners the run went further, but stopped at 5 violations from pass 28 on, all of them between an
+  ordinary signal and a clock net that carries the tool's default rule for the top of a clock tree
+  (0.44 um spacing on Metal2-4). Every gated branch is a tree of its own with its own top, so 25 nets had
+  the rule (v1: 17), some of them short nets inside dense cell rows. Without the rule the clock tree has the
+  same 326 buffers, and timing before detailed routing is unchanged (+0.01 ns setup, 0 hold violations).
+  The cost: a clock wire may now run next to a switching signal, which can shift its edges slightly.
+  Phase 13's timing sign-off, with extracted wires, has to cover that.
 - A layout now has ten clock branches instead of five; the clock tree must balance them (Phases 12 and 13).
