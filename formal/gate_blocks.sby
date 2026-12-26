@@ -1,0 +1,55 @@
+# Copyright 2026 WSH-1 contributors
+# Licensed under the Apache License, Version 2.0, see LICENSE for details.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Clock gates of the sensor blocks (ADR 0015): with no register access and no clock request
+# (clk_need_o), no register of the block would change. So no tick, sample, bus response or
+# interrupt is lost, and the gate reopens in the cycle anything has to happen. Unbounded proof
+# by k-induction over every register (gate_check.py).
+# The *_closes tasks show that every gate does close after having been open.
+[tasks]
+spi
+se
+vad
+spi_closes spi closes
+se_closes se closes
+vad_closes vad closes
+[options]
+closes: mode cover
+~closes: mode prove
+closes: depth 20
+~closes: depth 4
+[engines]
+smtbmc yices
+[script]
+plugin -i slang
+spi: read_slang -I . -D FORMAL -D COMMON_CELLS_ASSERTS_OFF --top wsh_spi_host wsh_regs_pkg.sv fifo_v3.sv wsh_spi_host.sv
+se: read_slang -D FORMAL --top wsh_signal_engine wsh_regs_pkg.sv wsh_signal_engine.sv
+vad: read_slang -D FORMAL --top wsh_vad wsh_regs_pkg.sv wsh_vad.sv
+spi: prep -flatten -top wsh_spi_host
+se: prep -flatten -top wsh_signal_engine
+vad: prep -flatten -top wsh_vad
+memory_map
+async2sync
+dffunmap
+# registers named f_* and p_* belong to the older proofs in these files (`ifdef FORMAL), not to the chip
+spi: write_json in.json
+spi: exec -- python3 gate_check.py in.json out.json --top wsh_spi_host --open clk_need_o,reg_req_i --skip "^f_"
+se: write_json in.json
+se: exec -- python3 gate_check.py in.json out.json --top wsh_signal_engine --open clk_need_o,reg_req_i --skip "^(f_(init|past_valid|busy)|p_)"
+vad: write_json in.json
+vad: exec -- python3 gate_check.py in.json out.json --top wsh_vad --open clk_need_o,reg_req_i --skip "^(f_(init|pv)|fb_|p_)"
+design -reset
+read_json out.json
+spi: hierarchy -top wsh_spi_host
+se: hierarchy -top wsh_signal_engine
+vad: hierarchy -top wsh_vad
+[files]
+gate_check.py
+../rtl/wsh/wsh_regs_pkg.sv
+../rtl/common_cells/fifo_v3.sv
+../rtl/wsh/wsh_spi_host.sv
+../rtl/wsh/wsh_signal_engine.sv
+../rtl/wsh/wsh_vad.sv
+common_cells/assertions.svh ../rtl/common_cells/include/common_cells/assertions.svh
+common_cells/registers.svh ../rtl/common_cells/include/common_cells/registers.svh

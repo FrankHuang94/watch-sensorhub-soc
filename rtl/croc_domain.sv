@@ -40,7 +40,15 @@ module croc_domain import croc_pkg::*; #(
   output mgr_obi_rsp_t user_mgr_obi_rsp_o,
 
   input  logic [NumExternalIrqs-1:0] interrupts_i,
-  output logic core_busy_o
+  output logic core_busy_o,
+
+  // WSH-1 clock gating (ADR 0015)
+  input  logic       user_mgr_busy_i,  // the user manager has a request or response in flight
+  input  logic [2:0] periph_clk_en_i,  // CLKCTL.PERIPH_EN: {TIMER, GPIO, UART}
+  input  logic       force_cpu_i,      // CLKCTL.GATE_FORCE
+  input  logic       force_bus_i,
+  output logic       bus_awake_o,      // some manager can access the bus this cycle
+  output logic       clk_bus_o         // clock of the bus and of every register behind it
 );
 
   // -----------------
@@ -215,6 +223,47 @@ module croc_domain import croc_pkg::*; #(
 
 
   // -----------------
+  // WSH-1 clock gates (ADR 0015)
+  // -----------------
+  // A bus request can only come from a manager that is awake: the core, the debug module or the
+  // user domain's ring writer. While none is, the bus, the memory interface, the debug module and
+  // all registers behind the bus get no clock. The condition comes straight from a few registers,
+  // so no address or request path ends in a clock gate.
+  logic core_awake, dbg_awake, dmactive, clk_bus, clk_uart, clk_gpio, clk_timer;
+  logic dmi_rst_n, dmi_req_valid, dmi_req_ready, dmi_resp_valid, dmi_resp_ready;
+  // dbg_wait_q: a debugger may switch the debug module off (dmactive = 0) while its bus access is
+  // still under way; the clocks have to stay until the answer has arrived.
+  // dmactive_q: dmactive = 0 is a synchronous reset of the debug module, which takes one more edge.
+  logic dbg_wait_q, dmactive_q;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) dmactive_q <= 1'b0;
+    else         dmactive_q <= dmactive;
+  end
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni)                                         dbg_wait_q <= 1'b0;
+    else if (dbg_req_obi_req.req && dbg_req_obi_rsp.gnt) dbg_wait_q <= 1'b1;
+    else if (dbg_req_obi_rsp.rvalid)                     dbg_wait_q <= 1'b0;
+  end
+  assign dbg_awake   = dmactive | dmactive_q | dmi_req_valid | dmi_resp_valid | ~dmi_rst_n |
+                       dbg_req_obi_req.req | dbg_wait_q;
+  assign bus_awake_o = core_awake | dbg_awake | user_mgr_busy_i;
+  assign clk_bus_o   = clk_bus;
+
+  wsh_idle_gate i_cg_bus (
+    .clk_i, .rst_ni, .testmode_i, .force_i ( force_bus_i ), .need_i ( bus_awake_o ), .clk_o ( clk_bus )
+  );
+  // UART, GPIO, timer: always on after reset; firmware may let them sleep with the bus
+  wsh_idle_gate i_cg_uart (
+    .clk_i, .rst_ni, .testmode_i, .force_i ( force_bus_i ), .need_i ( bus_awake_o | periph_clk_en_i[0] ), .clk_o ( clk_uart )
+  );
+  wsh_idle_gate i_cg_gpio (
+    .clk_i, .rst_ni, .testmode_i, .force_i ( force_bus_i ), .need_i ( bus_awake_o | periph_clk_en_i[1] ), .clk_o ( clk_gpio )
+  );
+  wsh_idle_gate i_cg_timer (
+    .clk_i, .rst_ni, .testmode_i, .force_i ( force_bus_i ), .need_i ( bus_awake_o | periph_clk_en_i[2] ), .clk_o ( clk_timer )
+  );
+
+  // -----------------
   // Core
   // -----------------
   core_wrap #(
@@ -248,7 +297,9 @@ module croc_domain import croc_pkg::*; #(
 
     .debug_req_i    ( debug_req    ),
     .fetch_enable_i ( fetch_enable ),
-    .core_busy_o    ( core_busy_o  )
+    .core_busy_o    ( core_busy_o  ),
+    .force_clk_i    ( force_cpu_i  ),
+    .core_awake_o   ( core_awake   )
   );
 
   // -----------------
@@ -300,7 +351,7 @@ module croc_domain import croc_pkg::*; #(
       .NumMaxTrans ( 1             ),
       .RspData     ( 32'hBADCAB1E  )
     ) i_obi_err_sbr_idma_cfg (
-      .clk_i,
+      .clk_i ( clk_bus ),
       .rst_ni,
       .testmode_i,
       .obi_req_i  ( idma_obi_cfg_req ),
@@ -324,7 +375,6 @@ module croc_domain import croc_pkg::*; #(
   dm::hartinfo_t [0:0] hartinfo;
   assign hartinfo[0] = HARTINFO;
 
-  logic dmi_rst_n, dmi_req_valid, dmi_req_ready, dmi_resp_valid, dmi_resp_ready;
   dm::dmi_req_t dmi_req;
   dm::dmi_resp_t dmi_resp;
 
@@ -356,11 +406,11 @@ module croc_domain import croc_pkg::*; #(
     .BusWidth   ( SbrObiCfg.DataWidth ),
     .IdWidth    ( SbrObiCfg.IdWidth   )
   ) i_dm_top (
-    .clk_i,
+    .clk_i ( clk_bus ),
     .rst_ni,
     .testmode_i,
     .ndmreset_o         (),
-    .dmactive_o         (),
+    .dmactive_o         ( dmactive   ),
     .debug_req_o        ( debug_req  ),
     .unavailable_i      ( 1'b0       ),
     .hartinfo_i         ( hartinfo   ),
@@ -421,7 +471,7 @@ module croc_domain import croc_pkg::*; #(
     .UseIdForRouting    ( 1'b0                 ),
     .Connectivity       ( XbarConnectivity     )
   ) i_main_xbar (
-    .clk_i,
+    .clk_i ( clk_bus ),
     .rst_ni,
     .testmode_i,
 
@@ -454,7 +504,7 @@ module croc_domain import croc_pkg::*; #(
       .obi_req_t ( sbr_obi_req_t ),
       .obi_rsp_t ( sbr_obi_rsp_t )
     ) i_sram_shim (
-      .clk_i,
+      .clk_i ( clk_bus ),
       .rst_ni,
 
       .obi_req_i ( xbar_mem_bank_obi_req[i] ),
@@ -505,7 +555,7 @@ module croc_domain import croc_pkg::*; #(
     .NumMaxTrans ( 1             ),
     .RspData     ( 32'hBADCAB1E  )
   ) i_xbar_err (
-    .clk_i,
+    .clk_i ( clk_bus ),
     .rst_ni,
     .testmode_i,
     .obi_req_i  ( xbar_error_obi_req ),
@@ -543,7 +593,7 @@ module croc_domain import croc_pkg::*; #(
     .NumMgrPorts ( NumPeriphs    ),
     .NumMaxTrans ( 2             )
   ) i_obi_demux (
-    .clk_i,
+    .clk_i ( clk_bus ),
     .rst_ni,
 
     .sbr_port_select_i ( periph_idx          ),
@@ -560,7 +610,7 @@ module croc_domain import croc_pkg::*; #(
     .obi_rsp_t       ( sbr_obi_rsp_t ),
     .BootAddrDefault ( BootAddr      )
   ) i_soc_ctrl (
-    .clk_i,
+    .clk_i ( clk_bus ),
     .rst_ni,
     .obi_req_i  ( soc_ctrl_obi_req ),
     .obi_rsp_o  ( soc_ctrl_obi_rsp ),
@@ -574,7 +624,7 @@ module croc_domain import croc_pkg::*; #(
     .obi_req_t ( sbr_obi_req_t ),
     .obi_rsp_t ( sbr_obi_rsp_t )
   ) i_uart (
-    .clk_i,
+    .clk_i ( clk_uart ),
     .rst_ni,
 
     .obi_req_i ( uart_obi_req ),
@@ -603,7 +653,7 @@ module croc_domain import croc_pkg::*; #(
     .obi_rsp_t ( sbr_obi_rsp_t ),
     .GpioCount ( GpioCount     )
   ) i_gpio (
-    .clk_i,
+    .clk_i ( clk_gpio ),
     .rst_ni,
     .gpio_i,
     .gpio_o,
@@ -633,7 +683,7 @@ module croc_domain import croc_pkg::*; #(
     .obi_req_t ( sbr_obi_req_t ),
     .obi_rsp_t ( sbr_obi_rsp_t )
   ) i_obi_timer (
-    .clk_i,
+    .clk_i ( clk_timer ),
     .rst_ni,
     .obi_req_i  ( timer_obi_req ),
     .obi_rsp_o  ( timer_obi_rsp ),
@@ -647,7 +697,7 @@ module croc_domain import croc_pkg::*; #(
     .obi_req_t ( sbr_obi_req_t ),
     .obi_rsp_t ( sbr_obi_rsp_t )
   ) i_bootrom (
-    .clk_i,
+    .clk_i ( clk_bus ),
     .rst_ni,
     .obi_req_i ( bootrom_obi_req ),
     .obi_rsp_o ( bootrom_obi_rsp )
@@ -661,7 +711,7 @@ module croc_domain import croc_pkg::*; #(
     .NumMaxTrans ( 1             ),
     .RspData     ( 32'hBADCAB1E  )
   ) i_periph_err (
-    .clk_i,
+    .clk_i ( clk_bus ),
     .rst_ni,
     .testmode_i,
     .obi_req_i   ( error_obi_req ),

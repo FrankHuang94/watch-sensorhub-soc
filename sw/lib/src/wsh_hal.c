@@ -13,6 +13,9 @@ void wsh_clk_enable(uint32_t mask) {
 void wsh_clk_disable(uint32_t mask) {
     WSH_CLKCTL_CLK_EN &= ~mask;
 }
+void wsh_periph_keep_awake(uint32_t mask) {
+    WSH_CLKCTL_PERIPH_EN = mask;
+}
 void wsh_pins_enable(uint32_t mask) {
     WSH_PINMUX_EN |= mask;
 }

@@ -77,7 +77,11 @@ module core_wrap import croc_pkg::*; #() (
   input  logic        fetch_enable_i,
 
   // core_busy_o: power-management hint to the SoC; drive 1'b0 if not available
-  output logic        core_busy_o
+  output logic        core_busy_o,
+
+  // WSH-1 (ADR 0015): the core's clock stops in wfi
+  input  logic        force_clk_i,   // 1 = clock always on
+  output logic        core_awake_o   // the core is clocked this cycle; no bus request without it
 );
 
   // CVE2: debug halt/exception vectors are provided as runtime inputs.
@@ -87,6 +91,25 @@ module core_wrap import croc_pkg::*; #() (
   localparam bit [31:0] DebugAddrOffset       = get_periph_start_addr(PeriphDebug);
   localparam bit [31:0] DebugHaltAddress      = DebugAddrOffset + dm::HaltAddress[31:0];
   localparam bit [31:0] DebugExceptionAddress = DebugAddrOffset + dm::ExceptionAddress[31:0];
+
+  // WSH-1 (ADR 0015): clock gate for wfi, the way Ibex does it. core_busy_q comes from a free-running
+  // register, so the core gets the one extra edge it needs to enter its SLEEP state; an enabled
+  // interrupt or a debug request (both combinational) opens the gate in the same cycle.
+  // Side effect: mcycle does not count while the core sleeps.
+  logic clk_core, core_busy_q, irq_pending;
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if (!rst_ni) core_busy_q <= 1'b1;
+    else         core_busy_q <= core_busy_o;
+  end
+  assign core_awake_o = core_busy_q | irq_pending | debug_req_i;
+  wsh_idle_gate i_cg_core (
+    .clk_i,
+    .rst_ni,
+    .testmode_i ( test_enable_i ),
+    .force_i    ( force_clk_i   ),
+    .need_i     ( core_awake_o  ),
+    .clk_o      ( clk_core      )
+  );
 
   // CVE2 ignores the lowest 8 bits of boot_addr internally; mask here to avoid confusion.
   // You may want to remove this masking when using a core that uses the full boot address.
@@ -120,7 +143,7 @@ module core_wrap import croc_pkg::*; #() (
     .DbgHwBreakNum    ( 1                   ),
     .XInterface       ( 1'b0                )
   ) i_core (
-    .clk_i,
+    .clk_i            ( clk_core         ),
     .rst_ni,
     .test_en_i        ( test_enable_i    ),
     .hart_id_i        ( 32'd0            ),
@@ -163,7 +186,7 @@ module core_wrap import croc_pkg::*; #() (
     .irq_external_i      ( 1'b0           ),
     .irq_fast_i          ( irqs_i         ),
     .irq_nm_i            ( 1'b0           ),
-    .irq_pending_o       (),
+    .irq_pending_o       ( irq_pending ),
 
     // Debug Interface
     .debug_req_i,

@@ -46,6 +46,20 @@ utl::report "###################################################################
 
 # Reduce TM1 to avoid too much routing there (bigger tracks -> bad for routing)
 set_global_routing_layer_adjustment TopMetal1 0.20
+# WSH-1 (ADR 0015): the SRAMs' power rings turn at the corners that face the logic. The global router
+# does not see how little room is left there and sends too many wires past them, so tell it that the
+# area around each corner is mostly full.
+foreach inst [[ord::get_db_block] getInsts] {
+    if {![[$inst getMaster] isBlock]} {continue}
+    set b [$inst getBBox]
+    set x [expr {[$b xMax] / 1000.0}]
+    foreach y [list [expr {[$b yMin] / 1000.0}] [expr {[$b yMax] / 1000.0}]] {
+        foreach l {Metal2 Metal3 Metal4} {
+            set_global_routing_region_adjustment \
+                [list [expr {$x-10}] [expr {$y-10}] [expr {$x+15}] [expr {$y+15}]] -layer $l -adjustment 0.6
+        }
+    }
+}
 set_routing_layers -signal Metal2-TopMetal1 -clock Metal2-TopMetal1
 
 utl::report "Global route"

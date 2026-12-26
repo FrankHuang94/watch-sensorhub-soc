@@ -43,6 +43,7 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
   output logic        evt_wrist_o,
   output logic        evt_hr_o,
   output logic        evt_goal_o,
+  output logic        clk_need_o,     // state changes this cycle even without a register access
   // debug trace: one pulse per processed sample with every intermediate stage
   output logic        dbg_valid_o,
   output logic        dbg_ch_o,       // 0 = IMU, 1 = PPG
@@ -665,6 +666,11 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
   assign evt_hr_o    = hr_irq;
   assign irq_imu_o   = |(irq_status_q[2:0] & r_irq_en[2:0]) | (irq_status_q[6] & r_irq_en[6]);
   assign irq_ppg_o   = |(irq_status_q[5:3] & r_irq_en[5:3]) | (irq_status_q[7] & r_irq_en[7]);
+
+  // Clock request (ADR 0015): from a sample (or a CLEAR) until it is processed. A sample left
+  // pending in a channel that was switched off does not hold the clock.
+  assign clk_need_o = clear_i | imu_valid_i | ppg_valid_i | (state_q != SIdle) | (|clr_req_q) |
+                      (imu_pend_q & r_ctrl[0]) | (ppg_pend_q & r_ctrl[1]) | dbg_valid_o;
 
   // debug trace (valid one cycle after FIN, values held until the next sample)
   always_ff @(posedge clk_i or negedge rst_ni) begin

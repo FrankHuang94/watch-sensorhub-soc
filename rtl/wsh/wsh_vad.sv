@@ -45,6 +45,8 @@ module wsh_vad import wsh_regs_pkg::*; (
   input  logic        mgr_err_i,
   // interrupt and wake event
   output logic        irq_o,
+  output logic        clk_need_o,     // state changes this cycle even without a register access
+  output logic        mgr_busy_o,     // a ring write is waiting for grant or response
   output logic        evt_onset_o,
   // debug trace (block test bench only)
   output logic        dbg_z_valid_o,
@@ -403,6 +405,12 @@ module wsh_vad import wsh_regs_pkg::*; (
     end
   end
   assign irq_o = |(irq_status_q & irq_en_q);
+
+  // Clock requests (ADR 0015): from a PCM sample until its pipeline is empty and its ring
+  // write has been answered; mgr_busy_o keeps the bus clock running for that write.
+  assign mgr_busy_o = wbuf_valid_q | outstanding_q;
+  assign clk_need_o = clear_i | pcm_valid_i | z_valid_q | f_valid_q | bus_err_evt | mgr_busy_o |
+                      dbg_frame_valid_o;
 
   always_comb begin
     reg_rdata_o = '0;

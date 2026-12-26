@@ -117,6 +117,7 @@ Each write-up explains what was built, the trade-offs with numbers, what broke, 
 | [09](docs/09-gf180-port.md) | The same chip on GlobalFoundries 180 nm |
 | [10](docs/10-v2-plan.md) | Plan for the second design version (v2): boot, power, slow corner |
 | [11](docs/11-flash-boot.md) | v2: starting without a debugger, from a flash chip |
+| [12](docs/12-clock-gating.md) | v2: stopping the clocks of idle blocks |
 
 Reference: [register map](docs/regmap.md) · [verification plan](docs/verification-plan.md) ·
 [decision records](docs/adr) · [project status](docs/STATUS.md) · [Croc's own README](docs/croc-README.md)

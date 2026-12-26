@@ -46,7 +46,7 @@ jobs:
       - name: Unit tests (regmap, models, lint, cocotb, formal)
         run: bash scripts/run_unit_tests.sh
       - name: Short SoC tests (VAD firmware by JTAG; boot from flash, watchdog restart, corrupted image)
-        run: bash scripts/regress.sh --no-unit --only vad,flash_wdt,flash_corrupt
+        run: bash scripts/regress.sh --no-unit --only vad,sleep,attach,flash_wdt,flash_corrupt
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -54,5 +54,6 @@ jobs:
           name: wsh-ci-logs
           path: |
             build/regress/*.log
+            build/formal/*.log
             build/cocotb/**/results.xml
           if-no-files-found: ignore

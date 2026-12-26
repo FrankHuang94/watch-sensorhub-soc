@@ -65,4 +65,11 @@ proc wsh_apply_padding {} {
     }
     set_placement_padding -masters $masters -left $sites -right $sites
     utl::report "Pin-access padding: $sites site(s) each side on [llength $masters] multi-input masters"
+    # The signal engine's configuration selector clusters these two types (2 x the median pin count):
+    # 7 violations were left there after 42 routing passes in Phase 11.
+    set dense {}
+    foreach m $masters { if {[string match AOI221* $m] || [string match AND4* $m]} {lappend dense $m} }
+    set wide [expr {[info exists ::env(WSH_PAD_SITES_DENSE)] ? $::env(WSH_PAD_SITES_DENSE) : $sites + 1}]
+    set_placement_padding -masters $dense -left $wide -right $wide
+    utl::report "Pin-access padding: $wide sites each side on [llength $dense] of them (AOI221, AND4)"
 }

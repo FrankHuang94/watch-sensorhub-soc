@@ -21,6 +21,14 @@ blocks:
                   {name: I2S, bits: "3"}, {name: VAD, bits: "4"}]}
       - {name: ID, offset: 0x08, acc: RO, desc: "Chip ID 'WSH1'", fields: [{name: ID, bits: "31:0", rst: 0x57534831}]}
       - {name: VERSION, offset: 0x0C, acc: RO, desc: "Register map version", fields: [{name: MAJOR, bits: "15:8", rst: 1}, {name: MINOR, bits: "7:0", rst: 0}]}
+      - {name: PERIPH_EN, offset: 0x10, acc: RW, desc: "Croc peripherals: 1 = clock always runs, 0 = clock runs only while the bus is awake (CPU, debugger or ring writer active)",
+         fields: [{name: UART, bits: "0", rst: 1, desc: "0: flush TX before wfi; RX is not received during sleep"},
+                  {name: GPIO, bits: "1", rst: 1, desc: "0: outputs hold their value; input edges are not seen during sleep"},
+                  {name: TIMER, bits: "2", rst: 1, desc: "0: Croc's OBI timer stops during sleep"}]}
+      - {name: GATE_FORCE, offset: 0x14, acc: RW, desc: "Automatic clock gates: 1 = forced open (as in v1), 0 = open only while needed",
+         fields: [{name: SPI, bits: "0", rst: 0, desc: "only while CLK_EN.SPI = 1"}, {name: SE, bits: "2", rst: 0, desc: "only while CLK_EN.SE = 1"},
+                  {name: VAD, bits: "4", rst: 0, desc: "only while CLK_EN.VAD = 1"}, {name: CPU, bits: "8", rst: 0},
+                  {name: BUS, bits: "9", rst: 0, desc: "bus, memory interface, debug module, registers"}]}
 
   - name: PINMUX
     base: 0x20002000

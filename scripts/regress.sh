@@ -9,6 +9,7 @@
 #   watchdog         test_wsh_wdt               kick, bark IRQ + wake event, bite -> SoC reset -> restart
 #   end to end       sw/wsh/hub.c + scripts/check_hub.py: steps, wrist raise, BPM, VAD wake
 #                    equal the golden models; CPU sleep >= 90 %; wake latencies
+#   sleep            test_wsh_sleep             clock gates (Phase 11); attach: JTAG halts a sleeping chip
 #   flash boot       strap pin high, JTAG idle (Phase 10): hub demo and watchdog test from the
 #                    simulated SPI flash; missing/empty/corrupted flash each report their error
 #   Croc             Croc's own firmware tests (not with --quick)
@@ -135,6 +136,8 @@ soc_test periph   test/test_wsh_periph "$OK"
 soc_test se       test/test_wsh_se     "$OK"
 soc_test vad      test/test_wsh_vad    "$OK"
 soc_test watchdog test/test_wsh_wdt    "SUCCESS (after a watchdog reset"
+soc_test sleep    test/test_wsh_sleep  "$OK"
+soc_test attach   test/test_wsh_sleep  "attached to a sleeping chip" +attach_sleeping
 flash_tests ""
 if [[ $QUICK == 0 ]]; then
   for t in helloworld test/test_clint test/test_compute test/test_gpio test/test_interrupts \
@@ -157,6 +160,8 @@ if [[ $GL == 1 ]]; then
   soc_test gl_se       test/test_wsh_se     "$OK"
   soc_test gl_vad      test/test_wsh_vad    "$OK"
   soc_test gl_watchdog test/test_wsh_wdt    "SUCCESS (after a watchdog reset"
+  soc_test gl_sleep    test/test_wsh_sleep  "$OK"
+  soc_test gl_attach   test/test_wsh_sleep  "attached to a sleeping chip" +attach_sleeping
   flash_tests gl_
   SIM=$SIM_RTL
 fi

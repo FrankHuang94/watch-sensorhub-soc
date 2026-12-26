@@ -24,7 +24,8 @@ jobs:
     # (ADR 0011) a 4-vCPU runner needs 3-4 h: two runs on PR #10 took P&R
     # 2 h 04 / 2 h 36 min and minimal DRC ~50 / 67 min (Metaln:filler 46 / 45 min,
     # Seal.l 12 min); the passing run finished in 3 h 50 min.
-    timeout-minutes: 300
+    # 300 -> 350 (PR #15): room for a slow runner; GitHub's own limit is 360.
+    timeout-minutes: 350
     steps:
       - name: Checkout repository (with submodules)
         uses: actions/checkout@v4

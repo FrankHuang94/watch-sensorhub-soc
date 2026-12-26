@@ -76,10 +76,11 @@ set_thread_count 8
 
 # Rough placement to get parasitics from steiner-tree estimate so we can run repair_timing
 utl::report "Global Placement (1)"
-# WSH-1 (ADR 0011): WSH_PLACE_DENSITY, default 0.55. Croc's 0.70 suits its small design
+# WSH-1 (ADR 0011, ADR 0015): WSH_PLACE_DENSITY, default 0.50 (0.55 until Phase 11, when one 25 um
+# spot in the signal engine no longer routed). Croc's 0.70 suits its small design
 # (26 % utilization); at WSH-1's ~44 % it packs cells into a dense blob that detailed
 # routing cannot clear (9,418 Metal2-4 violations after 5 iterations).
-set placeDensity [expr {[info exists ::env(WSH_PLACE_DENSITY)] ? $::env(WSH_PLACE_DENSITY) : 0.55}]
+set placeDensity [expr {[info exists ::env(WSH_PLACE_DENSITY)] ? $::env(WSH_PLACE_DENSITY) : 0.50}]
 global_placement -density $placeDensity
 report_metrics "02-02_${proj_name}.gpl1"
 report_image "02-02_${proj_name}.gpl1" true true
@@ -89,7 +90,9 @@ save_checkpoint 02-02_${proj_name}.gpl1
 # (with the default clock_power_weight 0 nothing is merged)
 # All merged flops of a module must share one reset net (true for croc)
 utl::report "Cluster flops"
-cluster_flops -clock_power_weight 5
+# WSH-1 (ADR 0015): groups of at most 80 flops (tool default 500). Each group goes to an exact solver
+# without a time limit; with the ten gated clocks of Phase 11 a larger group can keep it busy for hours.
+cluster_flops -clock_power_weight 5 -max_split_size 80
 report_metrics "02-02_${proj_name}.gpl1_mbff"
 save_checkpoint 02-02_${proj_name}.gpl1_mbff
 

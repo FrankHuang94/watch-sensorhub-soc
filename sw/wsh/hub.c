@@ -144,6 +144,7 @@ int main() {
     GPIO_OUT = 0;
 
     wsh_clk_enable(WSH_CLK_SPI | WSH_CLK_SE | WSH_CLK_I2S | WSH_CLK_VAD);
+    wsh_periph_keep_awake(0); // UART, GPIO and Croc's timer sleep with the CPU (flush before wfi)
     wsh_pins_enable(WSH_PINS_SPI | WSH_PINS_I2S | WSH_PINS_WAKE);
 
     // host-wake policy: these events raise HOST_WAKE in hardware, no CPU involved
@@ -190,11 +191,13 @@ int main() {
         if (log_r == log_w && !done) asm volatile("wfi");
         asm volatile("csrsi mstatus, 8" ::: "memory");
         drain_log();
+        uart_write_flush(); // the UART has no clock during wfi
         if (done && log_r == log_w) break;
     }
 
     // stop sampling, let the engines finish, then freeze the audio path
     set_global_irq_enable(0);
+    wsh_periph_keep_awake(WSH_PERIPH_UART | WSH_PERIPH_GPIO | WSH_PERIPH_TIMER); // for the final wfi
     wsh_aon_stop();
     while ((WSH_SPI_STATUS & WSH_SPI_STATUS_BUSY_MASK) || (WSH_SE_STATUS & WSH_SE_STATUS_BUSY_MASK))
         ;

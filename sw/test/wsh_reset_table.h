@@ -18,6 +18,8 @@ static const wsh_reset_t wsh_reset_table[] = {
     {0x20001000u, 0x00000000u}, // CLKCTL_CLK_EN
     {0x20001008u, 0x57534831u}, // CLKCTL_ID
     {0x2000100Cu, 0x00000100u}, // CLKCTL_VERSION
+    {0x20001010u, 0x00000007u}, // CLKCTL_PERIPH_EN
+    {0x20001014u, 0x00000000u}, // CLKCTL_GATE_FORCE
     {0x20002000u, 0x00000000u}, // PINMUX_EN
     {0x20002004u, 0x00000000u}, // PINMUX_WAKE_SRC_EN
     {0x20002008u, 0x00000000u}, // PINMUX_WAKE_STATUS
@@ -107,5 +109,5 @@ static const wsh_reset_t wsh_reset_table[] = {
     {0x20007038u, 0x00000000u}, // VAD_RING_WPTR
     {0x2000703Cu, 0x00000000u}, // VAD_RING_ONSET_PTR
 };
-#define WSH_RESET_TABLE_N 91
+#define WSH_RESET_TABLE_N 93
 // clang-format on

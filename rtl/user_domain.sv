@@ -24,14 +24,22 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
   output mgr_obi_req_t user_mgr_obi_req_o, // User Mgr (req_o), Croc Sbr (rsp_i)
   input  mgr_obi_rsp_t user_mgr_obi_rsp_i,
 
-  input  logic [      GpioCount-1:0] gpio_in_sync_i, // synchronized GPIO inputs
+  input  logic [      GpioCount-1:0] gpio_i,         // from the pads, not synchronized
   input  logic [      GpioCount-1:0] gpio_o_i,       // Croc GPIO block outputs ...
   input  logic [      GpioCount-1:0] gpio_oe_i,      // ... and output enables
   output logic [      GpioCount-1:0] gpio_o,         // to the pads (after the WSH pinmux)
   output logic [      GpioCount-1:0] gpio_oe_o,
   output logic [NumExternalIrqs-1:0] interrupts_o,   // interrupts to core (fast IRQ 4+)
   input  logic                       wdt_cause_i,    // the last reset was a watchdog bite
-  output logic                       wdt_bite_o      // watchdog reset request
+  output logic                       wdt_bite_o,     // watchdog reset request
+
+  // clock gating (ADR 0015)
+  input  logic                       clk_bus_i,      // clk_i, running only while the bus is awake
+  input  logic                       bus_awake_i,
+  output logic                       mgr_busy_o,     // the ring writer needs the bus
+  output logic [2:0]                 periph_clk_en_o, // Croc's {TIMER, GPIO, UART}
+  output logic                       force_cpu_o,
+  output logic                       force_bus_o
 );
 
   localparam int unsigned PinSpiMiso = 22;
@@ -75,7 +83,7 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     .NumMgrPorts ( NumDemuxSbr   ),
     .NumMaxTrans ( 2             )
   ) i_obi_demux (
-    .clk_i,
+    .clk_i ( clk_bus_i ),
     .rst_ni,
     .sbr_port_select_i ( user_idx             ),
     .sbr_port_req_i    ( user_sbr_obi_req_i   ),
@@ -92,7 +100,7 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     .NumMaxTrans ( 1             ),
     .RspData     ( 32'hBADCAB1E  )
   ) i_user_err (
-    .clk_i,
+    .clk_i ( clk_bus_i ),
     .rst_ni,
     .testmode_i ( testmode_i                      ),
     .obi_req_i  ( all_user_sbr_obi_req[UserError] ),
@@ -113,7 +121,7 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
       .obi_req_t ( sbr_obi_req_t ),
       .obi_rsp_t ( sbr_obi_rsp_t )
     ) i_obi_reg (
-      .clk_i,
+      .clk_i       ( clk_bus_i ),
       .rst_ni,
       .obi_req_i   ( all_user_sbr_obi_req[i+1] ),
       .obi_rsp_o   ( all_user_sbr_obi_rsp[i+1] ),
@@ -139,6 +147,7 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
 
   logic       clk_spi, clk_se, clk_i2s, clk_vad;
   logic [4:0] soft_rst;
+  logic       spi_need, se_need, vad_need;
 
   wsh_clkctl i_clkctl (
     .clk_i,
@@ -149,8 +158,21 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     .clk_se_o   ( clk_se   ),
     .clk_i2s_o  ( clk_i2s  ),
     .clk_vad_o  ( clk_vad  ),
-    .soft_rst_o ( soft_rst )
+    .soft_rst_o ( soft_rst ),
+    .bus_awake_i,
+    .spi_need_i ( spi_need ),
+    .se_need_i  ( se_need  ),
+    .vad_need_i ( vad_need ),
+    .periph_clk_en_o,
+    .force_cpu_o,
+    .force_bus_o
   );
+
+  // MISO and SD have their own synchronizers, as long as the GPIO block's (3 stages), so that the
+  // GPIO clock can stop while the sensors run. Nothing samples them before the third cycle.
+  logic spi_miso, i2s_sd;
+  sync #(.STAGES(3)) i_sync_miso (.clk_i(clk_spi), .rst_ni, .serial_i(gpio_i[PinSpiMiso]), .serial_o(spi_miso));
+  sync #(.STAGES(3)) i_sync_sd   (.clk_i(clk_i2s), .rst_ni, .serial_i(gpio_i[PinI2sSd]),   .serial_o(i2s_sd));
 
   logic tick0, tick1, aon_irq, wdt_bark;
   wsh_aon_timer i_aon (
@@ -180,14 +202,15 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     .mosi_o       ( spi_mosi    ),
     .cs0_n_o      ( spi_cs0_n   ),
     .cs1_n_o      ( spi_cs1_n   ),
-    .miso_i       ( gpio_in_sync_i[PinSpiMiso] ),
+    .miso_i       ( spi_miso ),
     .imu_valid_o  ( imu_valid   ),
     .imu_x_o      ( imu_x       ),
     .imu_y_o      ( imu_y       ),
     .imu_z_o      ( imu_z       ),
     .ppg_valid_o  ( ppg_valid   ),
     .ppg_sample_o ( ppg_sample  ),
-    .irq_o        ( spi_irq     )
+    .irq_o        ( spi_irq     ),
+    .clk_need_o   ( spi_need    )
   );
 
   logic        i2s_sck, i2s_ws, i2s_irq, pcm_valid;
@@ -199,7 +222,7 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     `WSH_REG_PORTS(UserI2s),
     .sck_o       ( i2s_sck     ),
     .ws_o        ( i2s_ws      ),
-    .sd_i        ( gpio_in_sync_i[PinI2sSd] ),
+    .sd_i        ( i2s_sd ),
     .pcm_valid_o ( pcm_valid   ),
     .pcm_o       ( pcm         ),
     .irq_o       ( i2s_irq     )
@@ -222,6 +245,7 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     .evt_wrist_o  ( evt_wrist   ),
     .evt_hr_o     ( evt_hr      ),
     .evt_goal_o   ( evt_goal    ),
+    .clk_need_o   ( se_need     ),
     // debug trace ports are for the block test bench only
     .dbg_valid_o  (), .dbg_ch_o (), .dbg_x_o (), .dbg_hp_o (), .dbg_lp_o (), .dbg_thr_o (),
     .dbg_env_o    (), .dbg_trough_o (), .dbg_peak_o (), .dbg_dt_o (), .dbg_prom_o (),
@@ -250,6 +274,8 @@ module user_domain import user_pkg::*; import croc_pkg::*; #(
     .mgr_rvalid_i     ( user_mgr_obi_rsp_i.rvalid ),
     .mgr_err_i        ( user_mgr_obi_rsp_i.r.err  ),
     .irq_o            ( vad_irq     ),
+    .clk_need_o       ( vad_need    ),
+    .mgr_busy_o,
     .evt_onset_o      ( evt_onset   ),
     // debug trace ports are for the block test bench only
     .dbg_z_valid_o    (), .dbg_z_o (), .dbg_frame_valid_o (), .dbg_energy_o (), .dbg_l_o (),
