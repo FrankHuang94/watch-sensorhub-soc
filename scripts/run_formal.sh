@@ -13,12 +13,13 @@ mkdir -p "$LOG"; rm -f "$LOG"/*.log
 one() {
   local f=$1 t=${2:-} n
   n=${f%.sby}${t:+_$t}
-  sby -f "$f" $t >"$LOG/$n.log" 2>&1
+  # -d: a status database per task. By default the tasks of one .sby file share one, and tasks that
+  # start together sometimes crash while creating it ("no result").
+  sby -f -d "$n" "$f" $t >"$LOG/$n.log" 2>&1
   grep -E "\] DONE \(" "$LOG/$n.log" || echo "$n: no result (build/formal/$n.log)"
 }
 export -f one; export LOG
 OUT=$(for f in "$@"; do
-  mkdir -p "${f%.sby}"  # tasks started together would race to create it
   tasks=$(sby --dumptasks "$f")
   if [[ -n $tasks ]]; then for t in $tasks; do echo "$f $t"; done; else echo "$f"; fi
 done | xargs -P "${JOBS:-4}" -L 1 bash -c 'one "$@"' _ | tee /dev/stderr) 2>&1

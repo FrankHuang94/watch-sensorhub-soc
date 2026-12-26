@@ -54,5 +54,6 @@ jobs:
           name: wsh-ci-logs
           path: |
             build/regress/*.log
+            build/formal/*.log
             build/cocotb/**/results.xml
           if-no-files-found: ignore
