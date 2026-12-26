@@ -10,10 +10,13 @@
 //         PPG: pair averaging (first sample of a pair only accumulates) + invert.
 //   DC    baseline EMA, high-pass output, push into the channel's FIR delay line
 //   MAC   8 cycles on the single shared 18 x 12 multiplier
-//   PEAK  round/saturate, peak detector, step qualification or IBI lock logic
+//   RND   round/saturate the filter sum; threshold and refractory time for this sample
+//   PEAK  peak detector
+//   QUAL  step qualification or IBI lock logic
 //   DIV   24-cycle restoring divider for BPM (PPG, only on accepted locked beats)
 //   FIN   commit events/IRQs, emit the debug trace of every stage
-// A sample takes ~12 cycles (~36 with the divider); samples arrive every 20 ms.
+// A sample takes ~14 cycles (~38 with the divider); samples arrive every 20 ms.
+// RND, PEAK and QUAL were one cycle until ADR 0016 (slow-corner timing).
 //
 // Parameters are read live from the registers; change filter coefficients only
 // between samples (STATUS.BUSY = 0) or with the channel disabled.
@@ -156,7 +159,7 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
   wire [11:0] hr_hi      = r_ppg_hr[27:16];
 
   // ======================================================================== state
-  typedef enum logic [2:0] {SIdle, SDc, SMac, SPeak, SDiv, SFin} state_e;
+  typedef enum logic [2:0] {SIdle, SDc, SMac, SRnd, SPeak, SQual, SDiv, SFin} state_e;
   state_e state_q;
   logic   ch_q;                         // channel being processed
 
@@ -306,11 +309,12 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
   logic signed [29:0] prod;
   assign prod = $signed(cfg[ch_q].coef[k_q]) * $signed(cur.dl[k_q]);
 
-  // ======================================================================== peak detector + post (PEAK)
-  logic signed [17:0] lp;
+  // ======================================================================== round + thresholds (RND), peak detector (PEAK)
+  logic signed [17:0] lp_rnd, lp;
   logic signed [35:0] acc_rnd;
   assign acc_rnd = (36'(acc_q) + 36'sd128) >>> 8;   // round half up
-  assign lp      = `WSH_SAT18(acc_rnd);
+  assign lp_rnd  = `WSH_SAT18(acc_rnd);
+  assign lp      = ch_q ? ppg_lp_q : imu_lp_q;       // registered in RND
 
   logic [11:0] since1, age_n, interval, refr_eff;
   logic signed [17:0] trough_n, cand_n;
@@ -339,13 +343,13 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
     thr      = (18'(env_frac >> 4) > cfg[ch_q].thr_min) ? 18'(env_frac >> 4) : cfg[ch_q].thr_min;
     prom     = 19'($signed({cand_n[17], cand_n}) - $signed({trough_n[17], trough_n}));
     interval = (since1 > age_n) ? since1 - age_n : '0;
-    cond     = (prom > {1'b0, thr}) &&
+    cond     = (prom > {1'b0, f_thr_q}) &&
                ($signed({{2{lp[17]}}, lp}) <=
                 $signed({{2{cand_n[17]}}, cand_n}) - $signed({1'b0, prom >> cfg[ch_q].drop}));
     // PPG veto: while locked, a peak earlier than avg - avg/4 is ignored
     veto     = ch_q && (n_acc_q >= lock_n) &&
                ({4'b0, interval} << 4) < {4'b0, avg_q - (avg_q >> gate_sh)};
-    ok       = (interval >= refr_eff) && !veto;
+    ok       = (interval >= f_refr_q) && !veto;
     is_peak  = cond && ok;
     env_n    = cur.env;
     since_n  = since1;
@@ -362,7 +366,7 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
     end
   end
 
-  // ---- IMU step qualification (model/activity.py _steps)
+  // ---- IMU step qualification (model/activity.py _steps), cycle QUAL on the registered peak
   logic [12:0] ss1;
   logic        s_in_band, s_regular, walking_n;
   logic [3:0]  run_len_n, run_tmp;
@@ -372,8 +376,8 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
   logic [11:0] dt_diff, last_tol;
   always_comb begin
     ss1          = (since_step_q >= 13'd4096) ? 13'd4096 : since_step_q + 13'd1;
-    s_in_band    = (interval >= cfg[0].refr) && (interval <= step_max);
-    dt_diff      = (interval > last_dt_q) ? interval - last_dt_q : last_dt_q - interval;
+    s_in_band    = (f_dt_q >= cfg[0].refr) && (f_dt_q <= step_max);
+    dt_diff      = (f_dt_q > last_dt_q) ? f_dt_q - last_dt_q : last_dt_q - f_dt_q;
     last_tol     = last_dt_q >> reg_tol;
     s_regular    = s_in_band && (run_len_q == 0 || last_dt_q == 0 || dt_diff <= last_tol);
     walking_n    = walking_q;
@@ -382,7 +386,7 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
     since_step_n = ss1;
     added        = '0;
     run_tmp      = '0;
-    if (is_peak) begin
+    if (f_peak_q) begin
       if (walking_q) begin
         if (s_in_band) added = 8'd1;
         else begin walking_n = 1'b0; run_len_n = 4'd1; end
@@ -394,7 +398,7 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
           run_len_n = '0;
         end else run_len_n = run_tmp;
       end
-      last_dt_n    = s_in_band ? interval : '0;
+      last_dt_n    = s_in_band ? f_dt_q : '0;
       since_step_n = '0;
     end else if (ss1 > {1'b0, step_max}) begin
       walking_n = 1'b0;
@@ -411,8 +415,8 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
   logic [16:0] dt16;
   logic [11:0] pdiff, ptol;
   always_comb begin
-    dt16       = {1'b0, interval, 4'b0};
-    p_in_band  = (interval >= {4'b0, ibi_min}) && (interval <= {4'b0, ibi_max});
+    dt16       = {1'b0, f_dt_q, 4'b0};
+    p_in_band  = (f_dt_q >= {4'b0, ibi_min}) && (f_dt_q <= {4'b0, ibi_max});
     p_locked   = n_acc_q >= lock_n;
     n_acc_n    = n_acc_q;
     rejects_n  = rejects_q;
@@ -420,14 +424,14 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
     prev_dt_n  = prev_dt_q;
     last_ibi_n = last_ibi_q;
     p_acc      = 1'b0;
-    pdiff      = (interval > prev_dt_q) ? interval - prev_dt_q : prev_dt_q - interval;
+    pdiff      = (f_dt_q > prev_dt_q) ? f_dt_q - prev_dt_q : prev_dt_q - f_dt_q;
     ptol       = prev_dt_q >> gate_sh;
-    if (is_peak) begin
+    if (f_peak_q) begin
       if (p_locked) begin
         if (p_in_band && dt16 <= {5'b0, avg_q} + {5'b0, avg_q >> gate_sh}) begin
           avg_n      = 12'($signed({5'b0, avg_q}) + (($signed(dt16) - $signed({5'b0, avg_q})) >>> avg_sh));
           rejects_n  = '0;
-          last_ibi_n = interval[7:0];
+          last_ibi_n = f_dt_q[7:0];
           p_acc      = 1'b1;
         end else begin
           rejects_n = rejects_q + 4'd1;
@@ -445,8 +449,8 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
           n_acc_n = p_in_band ? 4'd1 : 4'd0;
           avg_n   = p_in_band ? dt16[11:0] : '0;
         end
-        prev_dt_n  = p_in_band ? interval : '0;
-        if (p_in_band) last_ibi_n = interval[7:0];
+        prev_dt_n  = p_in_band ? f_dt_q : '0;
+        if (p_in_band) last_ibi_n = f_dt_q[7:0];
         p_acc = p_in_band && (n_acc_n >= lock_n);
       end
     end
@@ -562,7 +566,14 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
         SMac: begin
           acc_q <= acc_q + 34'(prod);
           k_q   <= k_q + 3'd1;
-          if (k_q == 3'd7) state_q <= SPeak;
+          if (k_q == 3'd7) state_q <= SRnd;
+        end
+        SRnd: begin
+          if (ch_q) ppg_lp_q <= lp_rnd;
+          else      imu_lp_q <= lp_rnd;
+          f_thr_q  <= thr;
+          f_refr_q <= refr_eff;
+          state_q  <= SPeak;
         end
 
         SPeak: begin
@@ -575,10 +586,10 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
           f_peak_q <= is_peak;
           f_dt_q   <= is_peak ? interval : '0;
           f_prom_q <= is_peak ? prom : '0;
-          f_thr_q  <= thr;
-          f_refr_q <= refr_eff;
+          state_q  <= SQual;
+        end
+        SQual: begin
           if (!ch_q) begin
-            imu_lp_q     <= lp;
             walking_q    <= walking_n;
             run_len_q    <= run_len_n;
             last_dt_q    <= last_dt_n;
@@ -589,13 +600,12 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
                             (step_count_q + {24'b0, added} >= r_imu_goal);
             state_q      <= SFin;
           end else begin
-            ppg_lp_q    <= lp;
             n_acc_q     <= n_acc_n;
             rejects_q   <= rejects_n;
             avg_q       <= avg_n;
             prev_dt_q   <= prev_dt_n;
             last_ibi_q  <= last_ibi_n;
-            if (is_peak) beats_q <= beats_q + 32'd1;
+            if (f_peak_q) beats_q <= beats_q + 32'd1;
             f_ibi_acc_q  <= p_acc;
             f_locked_q   <= locked_n;
             f_lock_chg_q <= locked_n != p_locked;
@@ -895,9 +905,11 @@ module wsh_signal_engine import wsh_regs_pkg::*; (
       assert (f_busy <= 6'd40);
       if (state_q == SDc)   assert (f_busy == 6'd0);
       if (state_q == SMac)  assert (f_busy == 6'd1 + 6'(k_q));
-      if (state_q == SPeak) assert (f_busy == 6'd9);
-      if (state_q == SDiv)  assert (div_cnt_q <= 5'd23 && f_busy == 6'd10 + 6'd23 - 6'(div_cnt_q));
-      if (state_q == SFin)  assert (f_busy == 6'd10 || f_busy == 6'd34);
+      if (state_q == SRnd)  assert (f_busy == 6'd9);
+      if (state_q == SPeak) assert (f_busy == 6'd10);
+      if (state_q == SQual) assert (f_busy == 6'd11);
+      if (state_q == SDiv)  assert (div_cnt_q <= 5'd23 && f_busy == 6'd12 + 6'd23 - 6'(div_cnt_q));
+      if (state_q == SFin)  assert (f_busy == 6'd12 || f_busy == 6'd36);
     end
   end
 `endif
