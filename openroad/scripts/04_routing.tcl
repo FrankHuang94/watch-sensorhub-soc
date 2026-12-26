@@ -83,7 +83,7 @@ repair_design -verbose
 
 utl::report "Repair setup and hold violations..."
 repair_timing -setup -setup_margin $setupMargin -verbose -repair_tns 100
-repair_timing -hold -hold_margin 0.1 -verbose -repair_tns 100
+repair_timing -hold -hold_margin 0.2 -verbose -repair_tns 100
 
 utl::report "GRT incremental..."
 # Run to get modified net by DPL
