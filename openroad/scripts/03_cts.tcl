@@ -52,14 +52,8 @@ utl::report "Clock Tree Synthesis"
 
 # CTS buffer list (defined in init_tech.tcl)
 # ctsBuf and ctsBufRoot are set based on PDK
-#
-# WSH-1 (Phase 11): -apply_ndr none. By default the tool gives the top nets of every clock
-# tree a double-spacing rule. The Phase 11 clock gates split one tree into many, which put
-# that rule on short nets inside dense cell rows, where there is no room for it: all of the
-# last violations of the detailed route were on those nets (ADR 0015).
 clock_tree_synthesis -buf_list $ctsBuf -root_buf $ctsBufRoot \
                      -sink_clustering_enable \
-                     -apply_ndr none \
                      -repair_clock_nets
 
 # Legalize CTS cells

@@ -54,13 +54,11 @@ What the proof rests on:
   not see how little room is left there. `set_global_routing_region_adjustment` now marks 60 % of
   Metal2-4 as used in a 25 µm square at each SRAM corner that faces the logic. In the wiring plan, 119 nets
   instead of 151 pass the bad corner; timing before detailed routing is unchanged (+0.01 ns setup, 0 hold
-  violations).
-- **No double-spacing rule on clock nets** (`clock_tree_synthesis -apply_ndr none` in `03_cts.tcl`). With room
-  at the corners the run went further, but stopped at 5 violations from pass 28 on, all of them between an
-  ordinary signal and a clock net that carries the tool's default rule for the top of a clock tree
-  (0.44 um spacing on Metal2-4). Every gated branch is a tree of its own with its own top, so 25 nets had
-  the rule (v1: 17), some of them short nets inside dense cell rows. Without the rule the clock tree has the
-  same 326 buffers, and timing before detailed routing is unchanged (+0.01 ns setup, 0 hold violations).
-  The cost: a clock wire may now run next to a switching signal, which can shift its edges slightly.
-  Phase 13's timing sign-off, with extracted wires, has to cover that.
+  violations). With this the route is clean: 0 violations after 43 passes on GitHub, and KLayout's quick DRC passes.
+- **Known weak point: double spacing on clock nets.** From pass 28 to 42 of that route the same 5 violations
+  stayed, all between an ordinary signal and a clock net with the tool's default rule for the top of a clock
+  tree (0.44 um spacing on Metal2-4). Every gated branch is a tree of its own, so 25 nets have the rule
+  (v1: 17). `clock_tree_synthesis -apply_ndr none` would remove it, at the cost of more coupling from
+  neighbouring signals into the clock. Not adopted here, because the route closes without it; an option for
+  the Phase 12 trial layout.
 - A layout now has ten clock branches instead of five; the clock tree must balance them (Phases 12 and 13).
