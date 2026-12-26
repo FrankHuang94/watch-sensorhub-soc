@@ -83,7 +83,9 @@ repair_design -verbose
 
 utl::report "Repair setup and hold violations..."
 repair_timing -setup -setup_margin $setupMargin -verbose -repair_tns 100
-repair_timing -hold -hold_margin 0.2 -verbose -repair_tns 100
+# WSH-1 (ADR 0016): 0.13 ns hold margin (Croc: 0.1). Above 0.14 ns the plain flop-to-flop paths start to
+# count: 0.2 ns took 6,272 buffers instead of 672
+repair_timing -hold -hold_margin 0.13 -verbose -repair_tns 100
 
 utl::report "GRT incremental..."
 # Run to get modified net by DPL
