@@ -1,6 +1,6 @@
 # 10: Plan for the second design version (v2)
 
-**Status: proposal, waiting for owner review. No hardware has been changed.** Written 2026-12-25, after v1.0 (IHP) and v1.1 (GF180).
+**Status: approved by the owner on 2026-12-25; Phases 10, 11 and 12 are done, Phase 13 is next.** Written 2026-12-25, after v1.0 (IHP) and v1.1 (GF180).
 
 v1 works, but three gaps keep it from being a usable product: it needs a debugger to start, it uses 3-4× too much power, and worst-case parts
 miss 50 MHz. This plan fixes all three in one more round of layout. Each phase below is one session and one PR.

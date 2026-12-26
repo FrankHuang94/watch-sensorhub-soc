@@ -42,7 +42,7 @@ met bit-exactly by RTL. Metric definitions: `docs/verification-plan.md` §4.
 | R12 | Audio pre-roll | ≥ 500 ms before the onset available to the AP | 8 KiB μ-law ring = 512 ms (ADR 0004) |
 | R13 | Host-wake latency after a detector event | ≤ 2 clock cycles (hardware path, no CPU) | spec |
 | R14 | CPU duty cycle in the demo | asleep ≥ 90 % of simulated time | Phase 5 |
-| R15 | Clock | 50 MHz, positive setup/hold slack at the flow's corners | Phase 6/7 (Croc meets 100 MHz today) |
+| R15 | Clock | 50 MHz, positive setup/hold slack at the flow's corners; v2: typical, fast and slow (1.08 V, 125 °C). JTAG up to 25 MHz (v2) | Phase 6/7, v2: Phase 12/13 |
 | R16 | Area | WSH logic ≤ 60 kGE; die stays 2.0 × 2.0 mm | budget §10 |
 | R17 | Motion artifacts on PPG | documented, no accuracy target | model: 33 % of readings within ±5 BPM during/near artifacts, 100 % away from them |
 

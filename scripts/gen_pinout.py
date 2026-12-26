@@ -31,7 +31,7 @@ FIXED = {
     "ref_clk_i": ("in", "32.768 kHz reference (CLINT timer)"),
     "rst_ni": ("in", "chip reset, active low"),
     "testmode_i": ("in", "tie to VSS (bypasses the reset synchronizer; no scan chains behind it)"),
-    "jtag_tck_i": ("in", "JTAG clock, timed for up to 40 MHz; pull down"),
+    "jtag_tck_i": ("in", "JTAG clock, timed for up to 40 MHz in v1, 25 MHz in v2; pull down"),
     "jtag_trst_ni": ("in", "JTAG reset, active low; pull down so the debug port stays reset when unused"),
     "jtag_tms_i": ("in", "JTAG mode select; pull up"),
     "jtag_tdi_i": ("in", "JTAG data in; pull up"),

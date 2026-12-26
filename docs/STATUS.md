@@ -1,10 +1,10 @@
 # WSH-1 status
 
-_Last updated: 2026-12-25, Phase 11 session (PR #14, Phase 10, approved for merging by the owner once its checks pass)._
+_Last updated: 2026-12-26, Phase 12 session (PR #15, Phase 11, merged by the owner's order on 2026-12-26)._
 
 ## Current phase
-**Phase 11 (clock gating): complete, all 4 acceptance criteria PASS,** PR open from `phase11-clock-gating`. Idle blocks no longer get a clock: 0.63 / 0.63 / 1.15 mW before layout
-(v1: 4.80 / 6.58 / 7.58; limits 1.2 / 1.6 / 2.4). Neither release is published yet (v1.0: B4, v1.1: B5; both owner actions).
+**Phase 12 (slow-corner timing): complete, all 3 acceptance criteria PASS,** PR open from `phase12-slow-corner`. The trial layout meets 50 MHz at the slow corner (1.08 V, 125 °C) with +0.80 ns; Phase 11 missed it by 11.4 ns.
+112.2 kGE (limit 115), power before layout unchanged. Neither release is published yet (v1.0: B4, v1.1: B5; both owner actions).
 
 ## Done
 - Phase 0: native toolchain (IIC-OSIC-TOOLS 2026.09 tool layers), Croc baseline to DRC-clean GDS.
@@ -70,10 +70,12 @@ _Last updated: 2026-12-25, Phase 11 session (PR #14, Phase 10, approved for merg
 - Phase 11 (v2): automatic clock gates for the CPU (`core_wrap.sv`), the bus with everything behind it, SPI, signal engine, voice detector, UART, GPIO and Croc's timer; registers
   `CLKCTL.PERIPH_EN` and `CLKCTL.GATE_FORCE` (98 registers); proofs `formal/gate_check.py` + `gate_{core,bus,blocks}.sby`, `scripts/run_formal.sh` now runs 4 tasks at a time; tests `sleep` and `attach`
   (RTL, gates, CI); power window moved so that it contains every sensor read; ADR 0015; phase doc `docs/12-clock-gating.md`.
+- Phase 12 (v2): slow corner in the layout flow (`WSH_SLOW_CORNER`, `WSH_SETUP_MARGIN`; `WSH_STOP_AFTER_GRT=1` stops after a trial layout), mixed synthesis recipe (`WSH_SYN_ABC=mixed`, now the IHP default), bus register stage
+  `rtl/wsh/wsh_obi_req_cut.sv`, signal-engine peak logic in three steps, JTAG timed at 25 MHz, no double spacing on clock nets, wire resistance after global routing fixed (ADR 0012 item 7); ADR 0016; phase doc `docs/13-slow-corner.md`.
 
 ## Next
-Owner decides D30 and merges the Phase 11 PR (after PR #14). Then Phase 12 (slow corner, `docs/10-v2-plan.md`), one phase per session. The GF180 gates have not been rebuilt with v2 changes (Phase 14). For the next IHP layout, start by fixing
-`setDefaultParasitics` (ADR 0012 item 7). To rebuild v1.0 see `docs/08-tapeout-readiness.md`; to rebuild v1.1: `scripts/setup_gf180.sh`,
+Owner merges the Phase 12 PR and decides D30. Then Phase 13 (IHP layout, sign-off, release v2.0, `docs/10-v2-plan.md`), one phase per session. The GF180 gates have not been rebuilt with v2 changes (Phase 14).
+ To rebuild v1.0 see `docs/08-tapeout-readiness.md`; to rebuild v1.1: `scripts/setup_gf180.sh`,
 `gf180/run_synthesis.sh`, `gf180/run_layout.sh <tag> --skip Magic.DRC` (≈ 4 h), `gf180/signoff.sh <tag>` (≈ 4.5 h), `gf180/sim_gate.sh`, `gf180/power.sh <tag>`,
 `gf180/package_release.sh <tag>`. Run the design-rule checks with nothing else on the machine (up to 5.6 GB per worker).
 
@@ -118,7 +120,7 @@ OOM-killed and are not yet run.
 | D14 | Area-oriented ABC recipe + 50 MHz as the synthesis default; pre-layout reset-tree model (2.0 ns) and hold repair in post-synthesis STA | ADR 0010 items 1, 3 | flow + sign-off assumptions |
 | D15 | Corner floorplan: SRAM bank 0 top-left (R0), bank 1 bottom-left (MX), logic between them and in a 589 µm column on the right; stacked banks and a 2.2 mm die rejected; placement density 0.55 | ADR 0011 items 1, 5 | floorplan |
 | D16 | LVS and slow-corner inputs (EZ130 CDL, SS 1.08 V/125 °C library) fetched at run time from the pinned PDK archive, not committed | ADR 0011 item 4 | sign-off inputs |
-| D17 | Slow corner (SS 1.08 V/125 °C cells): setup −12.0 ns at 50 MHz, i.e. ~31 MHz worst case (Phase 8: same with slow SRAMs and pads; JTAG output −1.5 ns at 40 MHz). Sign-off stays tt/ff (Croc's corners). Options: run at 32 MHz (CPU asleep 99 % in Phase 5, likely fine), a register stage on the bus into `user_domain`, or delay-oriented synthesis of the long paths | `docs/07-physical-design.md` §Timing | product spec vs area/schedule |
+| D17 | **Answered in Phase 12 (ADR 0016), to be confirmed after layout in Phase 13.** Slow corner (SS 1.08 V/125 °C cells): setup −12.0 ns at 50 MHz, i.e. ~31 MHz worst case (Phase 8: same with slow SRAMs and pads; JTAG output −1.5 ns at 40 MHz). Sign-off stays tt/ff (Croc's corners). Options: run at 32 MHz (CPU asleep 99 % in Phase 5, likely fine), a register stage on the bus into `user_domain`, or delay-oriented synthesis of the long paths | `docs/07-physical-design.md` §Timing | product spec vs area/schedule |
 | D18 | **Chosen (owner: "close B2 and B3 first"):** gap fill, i.e. our own Metal1-4 fill pieces (1-5 µm, Manhattan, 5 nm grid, ≤ 38 % per tile) between IHP's fill grid, instead of re-placing at lower density or `density_fill`; recommended-rule DRC markers (`Pad.*R`, 873) waived as Croc's unchanged pad ring | ADR 0011 items 10-11 | tape-out readiness: a custom fill script, not IHP's |
 | D19 | **Chosen:** patch a copy of IHP's LVS deck to skip RF-MOS mapping (no RF devices here); LVS scope = all standard cells and wiring, SRAM and pad instances compared as foundry IP (pins only), 4-bit flip-flops flattened | ADR 0011 item 10 | sign-off method and scope |
 | D20 | Release this layout as `v1.0-ihp-tapeout-ready` with three known gaps (power, slow corner, boot), listed first, instead of waiting for a second layout; bundle their fixes into one later layout run | ADR 0012 items 1-2 | what the release claims; schedule |
@@ -129,6 +131,7 @@ OOM-killed and are not yet run.
 | D25-D29 | **Approved by the owner 2026-12-25 with the v2 plan (D25, D26 done in Phase 10, ADR 0014):** boot from SPI flash, also after a watchdog reset (changes D21); boot pins gpio19/gpio31; CPU clock gated in sleep; slow corner needs tools, synthesis recipe and registers together (widens D17), 50 MHz not assured, slower clock as fallback; when to do GF180 v2.1 | `docs/10-v2-plan.md` | scope of v2 |
 | D30 | Boot failure is visible over JTAG only (`CORESTATUS` = `0xB007_00n0`); the watch processor is not told. Option: pulse HOST_WAKE or send a UART line after the third failed attempt (a few boot-ROM instructions, before the Phase 13 layout) | ADR 0014 | product behaviour |
 | D31 | One clock gate for the bus and everything behind it (debug module, boot ROM, registers), not separate gates as planned; UART, GPIO and Croc's timer keep running in sleep unless firmware clears `PERIPH_EN`; `mcycle` stops while the CPU sleeps | ADR 0015 |
+| D32 | Phase 12 choices: 50 MHz kept (D28's slower clock is not needed); JTAG timed at 25 MHz instead of 40; debug crossing allowance 6 ns instead of 3; peripheral and sensor-hub accesses take one cycle more, so the C interrupt handler starts 65 cycles after an event instead of 54 | ADR 0016 | product behaviour, constraints |
 | D12 | CI runs quick cocotb suites + one SoC test (< 10 min); full suites, hub demo and Croc tests only in `scripts/regress.sh` | ADR 0009 item 6 | CI scope |
 | D10 | VAD ring: configuration latched when RING_EN goes 0→1; overflow drops one word (+BUS_ERR) and keeps running, a bus error stops the ring; partial word discarded on stop; firmware stops the ring before gating `clk_vad` | ADR 0008 items 4, 6, 7 | bus-master policy |
 
@@ -140,21 +143,21 @@ OOM-killed and are not yet run.
 - OpenROAD scripts hard-code `set_thread_count 8` (VM has 4 vCPU); left unmodified.
 
 ## Metrics trend
-| Metric | Phase 0 (Croc) | Phase 1 (models) | Phase 2 (peripherals) | Phase 3 (signal engine) | Phase 4 (VAD) | Phase 5 (firmware) | Phase 6 (synthesis) | Phase 7 (layout) | Phase 8 (sign-off) | Phase 9 (GF180) | Phase 10 (flash boot) | Phase 11 (clock gating) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Std-cell area (synth) | 57.5 kGE | budget: +50 kGE WSH (cap 60) + 3.4 kGE M ext | 73.7 kGE (peripherals 12.7, M ext 3.4) | 111.0 kGE (WSH 50.3: peripherals 12.7, SE ≈ 37.6) | 122.1 kGE (WSH 61.4: + VAD 11.1; VAD alone 8.6 with area mapping) | (no RTL change) | **103.7 kGE** (area recipe; WSH ≈ 48, 51.9 hier.) | 103.7 kGE (Phase 6 netlist) | 103.7 kGE (same layout) | 1.483 mm² same recipe (≈ 135 kGE); 1.749 mm² delay recipe (used) | **104.6 kGE** (+0.9: boot ROM +0.7) | **104.9 kGE** |
-| SRAM | 4 KiB, 0.159 mm² | decided: 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² (bank 1 = pre-roll ring) | firmware ≤ 3.8 KB of bank 0 | 16 KiB, 0.528 mm² | 16 KiB, corner floorplan | - | 16 KiB, 6.70 mm² (32 macros) | - | - |
-| Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) | (no P&R) | (no P&R) | (no P&R) | 58.0 % incl. SRAM macros (density 0.55, +4.5 % padding) | - | 75 % incl. SRAM (47 % outside it) | - | - |
-| Setup WNS / hold WS (post-route, 100 MHz) | 0.00 / +0.10 ns | (WSH target 50 MHz) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | post-synth @50 MHz: +0.555 (clk_sys +6.72) / +0.050 after hold repair (raw −0.160) | **post-route (OpenRCX) @50 MHz: +0.28 ns tt / +0.02 ns ff hold, TNS 0**; SS corner −12.0 ns | same, re-run: +0.28 / +0.02 ns; true slow corner −12.02 ns | **@10 MHz, worst of 9 corners: +2.16 / +0.35 ns** | post-synth: clk_sys +6.57 ns, worst +0.555 / hold +0.050 after repair | post-synth @50 MHz: +0.569 (clk_sys +6.78) / +0.052 after hold repair (raw −0.250) |
-| Power (OpenROAD default activity) | 23.8 mW @100 MHz | targets S1/S2/S3 ≤ 1.5/2.0/3.0 mW @50 MHz | - | - | - | CPU asleep 99.12 % of the demo | SAIF, pre-layout: S1 4.80, S2 6.58, S3 7.58 mW @50 MHz | - | **post-layout, SAIF: S1 5.97, S2 8.09, S3 9.25 mW**; static IR drop 7.6 + 6.1 mV | SAIF, post-layout: S1 24.4, S2 33.2, S3 37.3 mW @10 MHz; IR drop 3.9 + 4.1 mV | - | **SAIF, pre-layout: S1 0.63, S2 0.63, S3 1.15 mW @50 MHz** |
-| DRC minimal | 0 | - | - | - | - | - | - | route 0; **full DRC 0 required-rule markers** (873 recommended `Pad.*R` waived); **LVS match** | **LVS match on the released GDS** (fill + seal ring) | **full KLayout DRC 0; LVS match** (cell level) | - | - |
-| Step error walk/run | - | −0.42 … 0 % | - | RTL = model (bit-exact) | - | SoC = model (end to end) | gate-level SE test PASS | - | - | - | - | - |
-| False steps at rest | - | 0 /min | - | RTL = model | - | - | - | - | - | - | - | - |
-| BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model | - | SoC = model (end to end) | gate-level SE test PASS | - | - | - | - | - |
-| VAD detection ≥ 10 dB / false triggers | - | ≥ 98.5 % / 0 per 241 min | - | - | RTL = model (bit-exact): ≥ 98.5 % / 0 per 241 min (= model) | SoC = model; wake: pin 2 cycles, C handler 54 | gate-level VAD test PASS | - | - | - | - | wake: C handler 54 cycles |
-| Model suite runtime | - | 51 s (4 procs) | 51 s | SE bench 283 s (638,500 samples) | VAD bench: 129 traces, 478 M samples, 3 shards ≈ 45 min | regress.sh ≈ 18 min; CI 7.8 min (cached) | power flow ≈ 20 min (3 parallel gate-level sims) | - | - | - | - | - |
-| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s | synth ≈ 7 min (shared CPU with sims); 50 MHz re-run ≈ 7 min | hub demo sim 438 s (50 M cycles) | synth 57 s (was ~6 min); STA 30 s | place 7 min, CTS 2 min, GRT+repair 4 min, DRT 1 h 41 min; full DRC 7 h 8 min sequential (resumable) | signoff.sh ≈ 40 min; routed power ≈ 20 min | layout ≈ 4 h incl. DRC; power 12 min | - | - |
-| Disk used (VM `/`) | 13 GB | 14 GB | 14 GB | 14 GB | 14 GB | 13 GB | 13 GB | 15 GB → 17 GB | 17 GB | 47 GB (two tool sets, two PDK versions) | 46 GB | 46 GB |
+| Metric | Phase 0 (Croc) | Phase 1 (models) | Phase 2 (peripherals) | Phase 3 (signal engine) | Phase 4 (VAD) | Phase 5 (firmware) | Phase 6 (synthesis) | Phase 7 (layout) | Phase 8 (sign-off) | Phase 9 (GF180) | Phase 10 (flash boot) | Phase 11 (clock gating) | Phase 12 (slow corner) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Std-cell area (synth) | 57.5 kGE | budget: +50 kGE WSH (cap 60) + 3.4 kGE M ext | 73.7 kGE (peripherals 12.7, M ext 3.4) | 111.0 kGE (WSH 50.3: peripherals 12.7, SE ≈ 37.6) | 122.1 kGE (WSH 61.4: + VAD 11.1; VAD alone 8.6 with area mapping) | (no RTL change) | **103.7 kGE** (area recipe; WSH ≈ 48, 51.9 hier.) | 103.7 kGE (Phase 6 netlist) | 103.7 kGE (same layout) | 1.483 mm² same recipe (≈ 135 kGE); 1.749 mm² delay recipe (used) | **104.6 kGE** (+0.9: boot ROM +0.7) | **104.9 kGE** | **112.2 kGE** (WSH 49.3) |
+| SRAM | 4 KiB, 0.159 mm² | decided: 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² | 16 KiB, 0.528 mm² (bank 1 = pre-roll ring) | firmware ≤ 3.8 KB of bank 0 | 16 KiB, 0.528 mm² | 16 KiB, corner floorplan | - | 16 KiB, 6.70 mm² (32 macros) | - | - | - |
+| Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) | (no P&R) | (no P&R) | (no P&R) | 58.0 % incl. SRAM macros (density 0.55, +4.5 % padding) | - | 75 % incl. SRAM (47 % outside it) | - | - | 61 % incl. SRAM macros (trial layout, density 0.50) |
+| Setup WNS / hold WS (post-route, 100 MHz) | 0.00 / +0.10 ns | (WSH target 50 MHz) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | post-synth @50 MHz: +0.555 (clk_sys +6.72) / +0.050 after hold repair (raw −0.160) | **post-route (OpenRCX) @50 MHz: +0.28 ns tt / +0.02 ns ff hold, TNS 0**; SS corner −12.0 ns | same, re-run: +0.28 / +0.02 ns; true slow corner −12.02 ns | **@10 MHz, worst of 9 corners: +2.16 / +0.35 ns** | post-synth: clk_sys +6.57 ns, worst +0.555 / hold +0.050 after repair | post-synth @50 MHz: +0.569 (clk_sys +6.78) / +0.052 after hold repair (raw −0.250) | **trial layout (planned wires) @50 MHz: slow corner +0.80 ns, fast hold +0.04 ns**; before layout, typical: clk_sys +9.40 ns |
+| Power (OpenROAD default activity) | 23.8 mW @100 MHz | targets S1/S2/S3 ≤ 1.5/2.0/3.0 mW @50 MHz | - | - | - | CPU asleep 99.12 % of the demo | SAIF, pre-layout: S1 4.80, S2 6.58, S3 7.58 mW @50 MHz | - | **post-layout, SAIF: S1 5.97, S2 8.09, S3 9.25 mW**; static IR drop 7.6 + 6.1 mV | SAIF, post-layout: S1 24.4, S2 33.2, S3 37.3 mW @10 MHz; IR drop 3.9 + 4.1 mV | - | **SAIF, pre-layout: S1 0.63, S2 0.63, S3 1.15 mW @50 MHz** | SAIF, pre-layout: 0.63 / 0.63 / 1.16 mW |
+| DRC minimal | 0 | - | - | - | - | - | - | route 0; **full DRC 0 required-rule markers** (873 recommended `Pad.*R` waived); **LVS match** | **LVS match on the released GDS** (fill + seal ring) | **full KLayout DRC 0; LVS match** (cell level) | - | - | - |
+| Step error walk/run | - | −0.42 … 0 % | - | RTL = model (bit-exact) | - | SoC = model (end to end) | gate-level SE test PASS | - | - | - | - | - | - |
+| False steps at rest | - | 0 /min | - | RTL = model | - | - | - | - | - | - | - | - | - |
+| BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model | - | SoC = model (end to end) | gate-level SE test PASS | - | - | - | - | - | - |
+| VAD detection ≥ 10 dB / false triggers | - | ≥ 98.5 % / 0 per 241 min | - | - | RTL = model (bit-exact): ≥ 98.5 % / 0 per 241 min (= model) | SoC = model; wake: pin 2 cycles, C handler 54 | gate-level VAD test PASS | - | - | - | - | wake: C handler 54 cycles | wake: pin 2 cycles, C handler 65 cycles |
+| Model suite runtime | - | 51 s (4 procs) | 51 s | SE bench 283 s (638,500 samples) | VAD bench: 129 traces, 478 M samples, 3 shards ≈ 45 min | regress.sh ≈ 18 min; CI 7.8 min (cached) | power flow ≈ 20 min (3 parallel gate-level sims) | - | - | - | - | - | - |
+| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s | synth ≈ 7 min (shared CPU with sims); 50 MHz re-run ≈ 7 min | hub demo sim 438 s (50 M cycles) | synth 57 s (was ~6 min); STA 30 s | place 7 min, CTS 2 min, GRT+repair 4 min, DRT 1 h 41 min; full DRC 7 h 8 min sequential (resumable) | signoff.sh ≈ 40 min; routed power ≈ 20 min | layout ≈ 4 h incl. DRC; power 12 min | - | - | synth 2.5 min; trial layout 20 min |
+| Disk used (VM `/`) | 13 GB | 14 GB | 14 GB | 14 GB | 14 GB | 13 GB | 13 GB | 15 GB → 17 GB | 17 GB | 47 GB (two tool sets, two PDK versions) | 46 GB | 46 GB | 48 GB |
 
 ## Session log
 | Session | Phase | Result |
@@ -175,6 +178,7 @@ OOM-killed and are not yet run.
 | 9 (2026-12-25) | plan | PR #12 merged; v2 plan from measurements on the v1.0 layout: power by block, slow-corner causes |
 | 9 (cont.) | 10 | Plan approved and merged (PR #13); boot from flash: all acceptance PASS on RTL and gates, +0.9 kGE |
 | 9 (cont.) | 11 | Clock gating with unbounded proofs; found: SPI select stuck when switched off mid-transfer, power window that missed two of three sensor reads |
+| 9 (2026-12-26) | 12 | PR #15 merged; slow corner −11.4 → +0.80 ns in a trial layout: three corners in the flow, faster gates for CPU and bus, bus register stage, signal engine split |
 
 ## Phase 2 test status
 | Check | Result |
@@ -273,3 +277,14 @@ Final run `f6` = run `f4` up to post-CTS repair, then from `WSH.PadDrivers` on w
 | VAD bench | 13-trace quick suite (the 129-trace suite was not repeated: the block's detection logic did not change) |
 | Power (`scripts/power.sh`) | 0.63 / 0.63 / 1.15 mW against 1.2 / 1.6 / 2.4 (99.5 % of pins annotated) |
 | Synthesis, STA | 104.9 kGE; clk_sys +6.78 ns; hold clean after repair |
+
+## Phase 12 test status
+| Check | Result |
+|---|---|
+| Trial layout (`run_backend.sh`, through global routing) | 0 setup and 0 hold violations; slow corner setup +0.80 ns on the system clock, +1.23 ns JTAG, +0.499 ns of 6 ns on the debug crossing; fast corner hold +0.04 ns |
+| `scripts/regress.sh --gl` | PASS: 44 chip-level runs (RTL and synthesized gates; hub demo: CPU asleep 98.98 %, C handler 65 cycles) + unit suite |
+| Signal engine | bit-exact on every IMU and PPG trace after the split; F1-F4 proofs pass |
+| Formal (`scripts/run_formal.sh`) | 16 of 16 tasks PASS; the bus gate proof covers requests held in the register stage |
+| VAD bench | 13-trace quick suite (block unchanged) |
+| Power (`scripts/power.sh`) | 0.63 / 0.63 / 1.16 mW (99.6 % of pins annotated) |
+| Not done here | GF180 build with these changes (Phase 14); full sign-off (Phase 13) |
