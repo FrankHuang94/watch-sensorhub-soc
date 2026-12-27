@@ -82,11 +82,11 @@ utl::report "Perform buffer insertion..."
 repair_design -verbose
 
 utl::report "Repair setup and hold violations..."
-# WSH-1 (Phase 13): without the "last gasp" pass, which crashes this OpenROAD on the final v2 netlist
-# (signal 11 in rsz::SetupLegacyBase::rankPathDrivers). It only polishes what the main repair leaves.
-repair_timing -setup -setup_margin $setupMargin -skip_last_gasp -verbose -repair_tns 100
-# WSH-1 (ADR 0016): 0.13 ns hold margin (Croc: 0.1). Above 0.14 ns the plain flop-to-flop paths start to
-# count: 0.2 ns took 6,272 buffers instead of 672
+# WSH-1 (Phase 13): this step aims 0.2 ns lower than the ones before it. On the final v2 netlist the first
+# ~70 iterations bring the worst slack to margin - 0.17 ns; hundreds more gained nothing and ran into a memory
+# bug of this OpenROAD (rsz::SetupLegacyBase::rankPathDrivers: signal 11 in the last-gasp pass once, signal 6
+# in the main pass the next time, same input). A goal it can reach ends the loop early.
+repair_timing -setup -setup_margin [expr {$setupMargin - 0.2}] -skip_last_gasp -verbose -repair_tns 100
 repair_timing -hold -hold_margin 0.13 -verbose -repair_tns 100
 
 utl::report "GRT incremental..."
