@@ -55,7 +55,8 @@ missing. **Out of scope** = excluded in the spec (§12). G-numbers refer to the 
 
 | Item | Status | Evidence |
 |---|---|---|
-| Routing complete | Done | 0 violations, 0 antenna violations |
+| Routing complete | Done | 0 violations |
+| Antenna rule | Partial | 0 markers in IHP's open deck, which looks at the finished chip. Checked per manufacturing step (added 2026-12-27): 192 nets above the limit of 200, worst 629. Repair planned for v2 (ADR 0017) |
 | Full DRC on the released GDS | Done | 0 required-rule markers in 33 tables; 873 recommended-rule markers in Croc's pad ring, waived |
 | LVS on the released GDS | Done | netlists match, 0 errors (171,184 transistors); fill and seal ring included. SRAM and pad instances are left out on both sides (trusted foundry cells) |
 | Fill and seal ring left the chip untouched | Done | `scripts/gds_diff.py`: all 501 cells identical, seal ring touches nothing; fill spacing is covered by DRC |
