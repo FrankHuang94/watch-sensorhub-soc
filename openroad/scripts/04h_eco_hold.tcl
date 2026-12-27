@@ -7,7 +7,8 @@
 # The margins used before routing are estimates; with the wires extracted a few flip-flop
 # inputs can end up a few picoseconds short. This script puts one buffer in front of every
 # such input: it goes into an existing gap in the rows, so no other cell moves, and only the
-# input's own net is routed again. Run stage 05 and scripts/sta_postroute.tcl afterwards.
+# input's own net is routed again. Run 04a_antenna.tcl, stage 05 and scripts/sta_postroute.tcl afterwards;
+# repeat if the new wires leave another input short.
 # Env: WSH_ECO_SPEF (required: parasitics extracted from this checkpoint),
 #      WSH_ECO_HOLD (fix endpoints below this hold slack in ns, default 0.025),
 #      WSH_ECO_DRYRUN=1 lists the changes and saves nothing.
@@ -74,8 +75,10 @@ proc find_gap {x y} {
     return $best
 }
 
-# 3. insert the buffers
+# 3. insert the buffers (numbering goes on after those of an earlier run)
 set n 0
+while {[$block findInst eco_hold_$n] ne "NULL"} {incr n}
+set first $n
 foreach {slack en} $todo {
     set sink [$block findITerm $en]
     set net [$sink getNet]
@@ -105,7 +108,7 @@ foreach {slack en} $todo {
 }
 global_connect
 check_placement -verbose
-utl::report "ECO hold: $n buffers added"
+utl::report "ECO hold: [expr {$n - $first}] buffers added"
 if {[info exists ::env(WSH_ECO_DRYRUN)]} {exit}
 
 # 4. route the open nets; detailed routing keeps all other wires
