@@ -19,7 +19,9 @@ verdict() { if [[ $1 == 0 ]]; then echo "PASS  $2"; else echo "FAIL  $2"; rc=1; 
 [[ -f build/pdk_extra/ez130_8t_ss_1p08v_125c.lib ]] || scripts/fetch_pdk_extras.sh
 (cd openroad && WSH_SLOW_CORNER=1 STA_OUT="$OUT/sta" openroad -exit scripts/sta_postroute.tcl) > "$OUT/sta.log" 2>&1
 grep "^STA" "$OUT/sta.log" > "$OUT/sta.txt"
-awk '/_ws_ns/ && $3 < 0 {bad = 1} /_ws_ns/ {n++} END {exit bad || n < 6}' "$OUT/sta.txt"
+# worst slack and total negative slack: a violation of a few ps must not round to 0.00 and pass
+awk '/_(ws|tns)_ns/ && ($3 < 0 || $3 ~ /^-/ || $3 == "") {bad = 1} /_ws_ns/ {n++} /_tns_ns/ {t++}
+     END {exit bad || n < 6 || t < 2}' "$OUT/sta.txt"
 verdict $? "timing, three corners: $(grep "_ws_ns" "$OUT/sta.txt" | sed 's/STA //' | tr '\n' ' ')"
 
 (cd openroad && IR_OUT="$OUT/ir" openroad -exit scripts/ir_drop.tcl) > "$OUT/ir.log" 2>&1

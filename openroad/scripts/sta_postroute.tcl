@@ -32,7 +32,7 @@ if {(![info exists ::env(WSH_STA_RCX)] || $::env(WSH_STA_RCX)) && [file exists $
 # This OpenSTA build selects corners with -scenes (no per-corner report_worst_slack)
 proc wsh_worst {dly scene} {
     sta::redirect_string_begin
-    report_checks -path_delay $dly -scenes $scene -group_path_count 1 -format end
+    report_checks -path_delay $dly -scenes $scene -group_path_count 1 -format end -digits 4
     set r [sta::redirect_string_end]
     set best ""
     foreach line [split $r "\n"] {
@@ -47,13 +47,13 @@ foreach corner $corners {
     puts "STA ${corner}_setup_ws_ns [wsh_worst max $corner]"
     puts "STA ${corner}_hold_ws_ns [wsh_worst min $corner]"
 }
-sta::redirect_string_begin; report_tns -max -digits 3; set t [sta::redirect_string_end]
+sta::redirect_string_begin; report_tns -max -digits 4; set t [sta::redirect_string_end]
 puts "STA setup_tns_ns [lindex [string trim $t] end]"
-sta::redirect_string_begin; report_tns -min -digits 3; set t [sta::redirect_string_end]
+sta::redirect_string_begin; report_tns -min -digits 4; set t [sta::redirect_string_end]
 puts "STA hold_tns_ns [lindex [string trim $t] end]"
 foreach corner $corners {
     report_checks -path_delay max -scenes $corner -group_path_count 3 -fields {slew cap fanout} > $out/setup_$corner.rpt
-    report_checks -path_delay min -scenes $corner -group_path_count 3 > $out/hold_$corner.rpt
+    report_checks -path_delay min -scenes $corner -group_path_count 3 -digits 4 > $out/hold_$corner.rpt
 }
 report_check_types -max_slew -max_capacitance -max_fanout -violators > $out/drv.rpt
 report_clock_skew > $out/clock_skew.rpt
