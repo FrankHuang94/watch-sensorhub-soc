@@ -159,6 +159,10 @@ module tb_croc_soc #(
     assign gpio_pad[i] = (TbDrives[i] || (gpio_loop && i inside {[4:7]})) ? gpio_in[i] : 1'bz;
     assign gpio_out[i] = gpio_pad[i];
   end
+  // The board's pull-ups on the three chip selects (flash, IMU, PPG), as in the RTL branch above
+  pullup (gpio_pad[19]);
+  pullup (gpio_pad[23]);
+  pullup (gpio_pad[24]);
   assign gpio_out_en = ~TbDrives;
   int unsigned hb_tck, hb_tdo, hb_clk;
   always @(posedge jtag_tck) hb_tck++;
