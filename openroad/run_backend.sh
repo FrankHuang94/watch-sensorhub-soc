@@ -68,6 +68,7 @@ Options:
     --placement         Stage 02: Repair netlist and placement
     --cts               Stage 03: Clock tree synthesis
     --routing           Stage 04: Global and detailed routing
+    --antenna           Stage 04a (WSH-1): antenna repair on the final wires
     --finishing         Stage 05: Filler cells and output generation
     --run script        Run a script and exit (e.g., scripts/startup.tcl)
     --open script       Open GUI and execute script (e.g., scripts/startup.tcl)
@@ -170,6 +171,10 @@ while [[ $# -gt 0 ]]; do
             run_openroad_script "scripts/04_routing.tcl"
             shift
             ;;
+        --antenna)
+            run_openroad_script "scripts/04a_antenna.tcl"
+            shift
+            ;;
         --finishing)
             run_openroad_script "scripts/05_finishing.tcl"
             shift
@@ -179,6 +184,7 @@ while [[ $# -gt 0 ]]; do
             run_openroad_script "scripts/02_placement.tcl"
             run_openroad_script "scripts/03_cts.tcl"
             run_openroad_script "scripts/04_routing.tcl"
+            run_openroad_script "scripts/04a_antenna.tcl"
             run_openroad_script "scripts/05_finishing.tcl"
             shift
             ;;

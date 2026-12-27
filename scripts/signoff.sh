@@ -23,6 +23,8 @@ grep "^STA" "$OUT/sta.log" > "$OUT/sta.txt"
 awk '/_(ws|tns)_ns/ && ($3 < 0 || $3 ~ /^-/ || $3 == "") {bad = 1} /_ws_ns/ {n++} /_tns_ns/ {t++}
      END {exit bad || n < 6 || t < 2}' "$OUT/sta.txt"
 verdict $? "timing, three corners: $(grep "_ws_ns" "$OUT/sta.txt" | sed 's/STA //' | tr '\n' ' ')"
+[[ $(awk '/antenna_nets/ {print $3}' "$OUT/sta.txt") == 0 ]]
+verdict $? "antenna rule at every manufacturing step: $(awk '/antenna_nets/ {print $3}' "$OUT/sta.txt") nets above the limit"
 
 (cd openroad && IR_OUT="$OUT/ir" openroad -exit scripts/ir_drop.tcl) > "$OUT/ir.log" 2>&1
 grep -E "^IR net|Total power|Supply voltage|IR drop|Percentage" "$OUT/ir.log" > "$OUT/ir.txt"

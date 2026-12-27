@@ -57,3 +57,5 @@ foreach corner $corners {
 }
 report_check_types -max_slew -max_capacitance -max_fanout -violators > $out/drv.rpt
 report_clock_skew > $out/clock_skew.rpt
+# WSH-1 (ADR 0017): antenna rule per manufacturing step; IHP's rule deck only looks at the finished chip
+puts "STA antenna_nets [check_antennas]"

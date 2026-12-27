@@ -47,7 +47,12 @@ print(f"recommended-rule markers (waived, Croc's pad ring): {sum(rec.values())} 
 sys.exit(bool(req))
 PY
 cp $SO/gds_diff.rpt openroad/reports/05_croc.final.rpt "$R/layout/"
-cp openroad/reports/04_croc_route_drc.rpt "$R/layout/routing_violations.rpt"
+# last detailed-routing reports of the route, the antenna repair and the hold ECO: empty = no violations
+for f in 04 04a 04h; do
+    [[ -s openroad/reports/${f}_croc_route_drc.rpt ]] && { echo "routing violations in ${f}_croc_route_drc.rpt"; exit 1; }
+done
+echo "0 routing violations (stages 04, 04a, 04h)" > "$R/layout/routing_violations.rpt"
+grep antenna_nets $SO/sta.txt > "$R/layout/antenna.txt"
 cp yosys/reports/croc_area.rpt "$R/synthesis/"
 sed -i "s#$PWD/##g" $(grep -rlI "$PWD/" "$R" || true) 2>/dev/null || true
 tar --sort=name --owner=0 --group=0 --numeric-owner -C "$OUT" -czf "$OUT/${N}_reports.tar.gz" reports

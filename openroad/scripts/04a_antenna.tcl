@@ -10,11 +10,11 @@
 # whether a diode is connected in the finished chip, so it does not report these.)
 # Each round adds diodes next to the gates and routes only the nets that changed.
 # Env: WSH_ANT_IN / WSH_ANT_OUT (checkpoint names, default 04_<proj>.routed for both),
-#      WSH_ANT_ROUNDS (default 5).
+#      WSH_ANT_ROUNDS (default 8).
 source scripts/startup.tcl
 set in  [expr {[info exists ::env(WSH_ANT_IN)]  ? $::env(WSH_ANT_IN)  : "04_${proj_name}.routed"}]
 set out [expr {[info exists ::env(WSH_ANT_OUT)] ? $::env(WSH_ANT_OUT) : "04_${proj_name}.routed"}]
-set rounds [expr {[info exists ::env(WSH_ANT_ROUNDS)] ? $::env(WSH_ANT_ROUNDS) : 5}]
+set rounds [expr {[info exists ::env(WSH_ANT_ROUNDS)] ? $::env(WSH_ANT_ROUNDS) : 8}]
 load_checkpoint $in
 setDefaultParasitics
 set_routing_layers -signal Metal2-TopMetal1 -clock Metal2-TopMetal1
@@ -33,4 +33,5 @@ for {set r 1} {$r <= $rounds && $left > 0} {incr r} {
 check_antennas -report_file ${report_dir}/04a_${proj_name}_antenna.rpt
 check_placement -verbose
 save_checkpoint $out
+if {$left > 0} {utl::error ORD 9020 "$left nets still exceed the antenna limit after $rounds rounds"}
 puts "ANTR done"
