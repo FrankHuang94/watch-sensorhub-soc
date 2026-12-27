@@ -82,10 +82,11 @@ utl::report "Perform buffer insertion..."
 repair_design -verbose
 
 utl::report "Repair setup and hold violations..."
-# WSH-1 (Phase 13): this step aims 0.2 ns lower than the ones before it. On the final v2 netlist the first
-# ~70 iterations bring the worst slack to margin - 0.17 ns; hundreds more gained nothing and ran into a memory
-# bug of this OpenROAD (rsz::SetupLegacyBase::rankPathDrivers: signal 11 in the last-gasp pass once, signal 6
-# in the main pass the next time, same input). A goal it can reach ends the loop early.
+# WSH-1 (Phase 13): this step aims 0.2 ns lower than the ones before it. On the final v2 netlist the worst slack
+# in the repair table stops moving after ~70 iterations, and the hundreds that follow ran into a memory bug of
+# this OpenROAD (rsz::SetupLegacyBase::rankPathDrivers: signal 11 in the last-gasp pass once, signal 6 in the main
+# pass the next time, same input). A lower goal leaves fewer endpoints to work on (423, not 542) and no last-gasp
+# pass; the third run went through. Judge the result by 04-01_*.grt_repaired.rpt, not by that table.
 repair_timing -setup -setup_margin [expr {$setupMargin - 0.2}] -skip_last_gasp -verbose -repair_tns 100
 repair_timing -hold -hold_margin 0.13 -verbose -repair_tns 100
 
