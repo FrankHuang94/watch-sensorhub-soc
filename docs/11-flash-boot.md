@@ -91,7 +91,7 @@ is checked before it is used, or a damaged length could write outside the memory
 | Start address damaged, or one bit of the program | `0xB0070050` |
 | One bit wrong in the first two reads only | none: the third attempt starts the program |
 
-After each fault, the test also attached the debugger, halted and resumed the CPU, confirmed that still nothing had run, then loaded and ran a program over JTAG.
+After each fault, the tests check that gpio28 went high exactly once and that no other pin is driven (Phase 13). Each test also attached the debugger, halted and resumed the CPU, confirmed that still nothing had run, then loaded and ran a program over JTAG, which ends the signal on gpio28.
 
 | Synthesis, IHP | v1 | v2 so far |
 |---|---|---|
@@ -110,11 +110,11 @@ After each fault, the test also attached the debugger, halted and resumed the CP
 - **Real parts.** The flash is a model that follows the common command set. Timing at the pins has wide margins (the clock stays below 5 MHz), but no physical chip was tested.
 - **Layout.** The tests ran on the RTL and on synthesized IHP gates. The routed chip follows in Phase 13. GF180 gates were not built with this change; that is Phase 14.
 - **Attackers.** A checksum finds accidents. It does not prove who wrote the program.
-- **Telling the watch.** After a failed boot only a debugger can see the error code. The watch processor sees that nothing happens.
+- **The reason, over the wake pin.** Added in Phase 13 (decision D30): after a failed boot the chip holds the wake pin gpio28 high, so the watch's main processor knows that something is wrong. Which of the five errors it was still needs a debugger.
 
 ## Questions an engineering leader would ask
 
-**The boot ROM can't be fixed after manufacturing. How sure are you?** It is 189 instructions, and every branch in the loader was exercised on the synthesized gates, including both ways a length can be wrong. If a bug remains, the strap
+**The boot ROM can't be fixed after manufacturing. How sure are you?** It is 195 instructions, and every branch in the loader was exercised on the synthesized gates, including both ways a length can be wrong. If a bug remains, the strap
 pin turns the loader off and the chip behaves like v1.
 
 **What does the flash cost?** One small 8-pin part and three pull-up resistors. It shares three of its four wires with the sensors.

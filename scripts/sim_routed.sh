@@ -6,9 +6,9 @@
 # WSH-1 Phase 7: simulate firmware on the ROUTED chip (openroad/out/croc.v, written by
 # the backend's finishing stage), pads included, with Verilator. Functional only:
 # Verilator has no SDF/timing; post-route STA covers the delays.
-# Usage: scripts/sim_routed.sh [--no-build] <firmware .hex relative to sw/bin> ...
-#        e.g. scripts/sim_routed.sh test/test_wsh_se test/test_wsh_vad
-# Logs: build/routed/<name>.log. Exit 1 if any run lacks "Simulation finished: SUCCESS".
+# Usage: scripts/sim_routed.sh [--no-build] all | <test name> ...   (names: the table below)
+#        JOBS=<n> simulations at a time (default 4)
+# Logs: build/routed/<name>.log. Exit status not 0 if any run fails.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 OUT=build/routed
@@ -54,15 +54,46 @@ PY
      -f croc_netlist_routed.f -f technology_netlist_routed.f) >"$OUT/build.log" 2>&1 ||
      { echo "build failed: $OUT/build.log"; tail -5 "$OUT/build.log"; exit 1; }
 fi
-rc=0
-for t in "$@"; do
-  n=$(basename "$t")
-  t0=$SECONDS
-  (cd verilator && timeout 3600 obj_dir_routed/Vtb_croc_soc +binary=../sw/bin/$t.hex +nowave) >"$OUT/$n.log" 2>&1
-  if grep -q "Simulation finished: SUCCESS" "$OUT/$n.log"; then
-    echo "$n: PASS ($((SECONDS - t0)) s) $(grep -E '\[WSH\] (PASS|.*match)' "$OUT/$n.log" | tail -1 | sed 's/.*\[UART\] //')"
-  else
-    echo "$n: FAIL ($(grep -E 'FAIL|Error' "$OUT/$n.log" | head -1))"; rc=1
-  fi
+# name | program | extra testbench options. Flash cases start with the strap pin high.
+FL="+flash_boot +flash=../build/flash"
+table() { cat <<TXT
+helloworld|helloworld|
+test_wsh_reset|test/test_wsh_reset|
+test_wsh_periph|test/test_wsh_periph|
+test_wsh_se|test/test_wsh_se|
+test_wsh_vad|test/test_wsh_vad|
+test_wsh_sleep|test/test_wsh_sleep|
+test_wsh_wdt|test/test_wsh_wdt|+wdt_bite
+test_clint|test/test_clint|
+test_compute|test/test_compute|
+test_gpio|test/test_gpio|+gpio_loopback
+test_interrupts|test/test_interrupts|
+test_obi_timer|test/test_obi_timer|
+test_soc_ctrl|test/test_soc_ctrl|
+test_uart|test/test_uart|
+flash_boot|test/test_wsh_reset|$FL/test_wsh_reset.hex
+flash_wdt|test/test_wsh_wdt|$FL/test_wsh_wdt.hex +flash_asleep +wdt_bite
+flash_empty|test/test_wsh_reset|+flash_boot +expect_boot_error=2
+flash_corrupt|test/test_wsh_reset|$FL/test_wsh_reset.hex +flash_flip=500 +expect_boot_error=5
+TXT
+}
+mkdir -p build/flash
+for p in test_wsh_wdt test_wsh_reset; do
+  scripts/make_flash_image.py "sw/bin/test/$p.hex" -o "build/flash/$p" >/dev/null || exit 1
 done
-exit $rc
+run() {
+  local n p extra t0=$SECONDS
+  IFS='|' read -r n p extra <<<"$1"
+  # shellcheck disable=SC2086  # extra is a list of options
+  (cd verilator && timeout 7200 obj_dir_routed/Vtb_croc_soc +binary=../sw/bin/$p.hex +nowave $extra) >"$OUT/$n.log" 2>&1
+  if grep -q "Simulation finished: SUCCESS" "$OUT/$n.log" && ! grep -qE "FAIL|\[(TB|FLASH)\] (SPI|selected|unknown)" "$OUT/$n.log"; then
+    echo "$n: PASS ($((SECONDS - t0)) s)"
+  else
+    echo "$n: FAIL ($(grep -E 'FAIL|Error|fatal' "$OUT/$n.log" | head -1))"; return 1
+  fi
+}
+export -f run; export OUT
+[[ ${1:-} == all ]] && set -- $(table | cut -d'|' -f1)
+[[ $# == 0 ]] && exit 0
+for t in "$@"; do table | grep "^$t|" || { echo "unknown test $t" >&2; exit 2; }; done |
+  xargs -d '\n' -P "${JOBS:-4}" -I{} bash -c 'run "$1"' _ {}

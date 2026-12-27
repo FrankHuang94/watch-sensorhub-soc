@@ -36,7 +36,7 @@ addresses are stable regardless of code changes in other sections:
 
 If gpio31 is high after reset, `_flash_boot` loads the image at flash address 0 (made by `scripts/make_flash_image.py`) into SRAM, checks its CRC-32,
 and continues at "Clear registers" below. After three failed attempts it writes `0xB007_00n0` to `CORESTATUS` and waits for JTAG:
-`n` = 1 no flash, 2 empty, 3 not a WSH-1 image, 4 bad length, 5 bad checksum. See `docs/adr/0014-boot-from-flash.md` and `docs/11-flash-boot.md`.
+`n` = 1 no flash, 2 empty, 3 not a WSH-1 image, 4 bad length, 5 bad checksum. It also drives gpio28 (`HOST_WAKE`) high until JTAG starts a program or the chip is reset. See `docs/adr/0014-boot-from-flash.md` and `docs/11-flash-boot.md`.
 
 The JTAG wait ends only on the CLINT software interrupt; halting and resuming the CPU alone does not start a program. If gpio31 is low, the flow is the one below.
 

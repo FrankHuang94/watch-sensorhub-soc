@@ -9,9 +9,13 @@
 # together exceed 15 GB of memory. At the end the per-table results are merged
 # into <gds>_<top>_full.lyrdb exactly as run_drc.py does.
 #
-# Usage: python3 klayout/scripts/drc_resumable.py <gds> <run_dir> [topcell]
+# DRC_TABLES=a,b runs only these tables and DRC_SKIP=a,b all but these; neither merges. So a second
+# process can work through the small tables next to a big one. A final run without them merges.
+#
+# Usage: [DRC_TABLES=...|DRC_SKIP=...] python3 klayout/scripts/drc_resumable.py <gds> <run_dir> [topcell]
 # Exit status: 0 = no violations, 1 = violations (see the merged lyrdb).
 import logging
+import os
 import sys
 import time
 from pathlib import Path
@@ -41,8 +45,15 @@ for table in run_drc.get_list_of_tables(pdk, switches):
 for key in ("no_feol", "no_beol", "no_forbidden", "no_pin"):
     switches[key] = "true"
 
+only = [t for t in os.environ.get("DRC_TABLES", "").split(",") if t]
+skip = [t for t in os.environ.get("DRC_SKIP", "").split(",") if t]
+if unknown := set(only + skip) - set(decks):
+    sys.exit(f"unknown tables {sorted(unknown)}; known: {sorted(decks)}")
+
 results = []
 for i, (name, deck) in enumerate(decks.items(), 1):
+    if (only and name not in only) or name in skip:
+        continue
     done = run_dir / f".{name}.done"
     if done.exists():
         results.append(done.read_text().strip())
@@ -55,4 +66,6 @@ for i, (name, deck) in enumerate(decks.items(), 1):
     results.append(report)
     logging.info(f"[{i}/{len(decks)}] {name}: finished in {time.time() - t0:.0f} s")
 
+if only or skip:
+    sys.exit(0)
 sys.exit(run_drc.check_drc_results(results, run_dir, layout_path, switches))

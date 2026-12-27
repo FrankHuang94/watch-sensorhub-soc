@@ -13,7 +13,7 @@
 #
 # Boot flow:
 # 0. Read the strap pin gpio31. High: load the program from SPI flash (_flash_boot),
-#    then continue at step 3. Low, or no good image: continue at step 1.
+#    then continue at step 3. Low: continue at step 1. No good image: raise gpio28, step 1.
 # 1. Enable MSIE, WFI (wait until woken by JTAG via msip)
 # 2. Wake: clear msip, disable interrupts
 # 3. Clear registers x1, x3-x15 (x2/SP set by SRAM stub)
@@ -65,6 +65,10 @@ _jtag_wait:
   lui     t0, 0x02040  # t0 = CLINT base (0x0204_0000)
   sw      zero, 0(t0)  # Clear msip
   csrwi   mie, 0       # Disable all interrupts
+  lui     t0, 0x03005  # t0 = GPIO base (0x0300_5000): end the failure signal on gpio28, if any
+  sw      zero, 0x080(t0)
+  sw      zero, 0x000(t0)
+  sw      zero, 0x180(t0)
   lui     t0, 0x03000  # t0 = SOC_CTRL base (0x0300_0000)
   sw      zero, 8(t0)  # Clear CORESTATUS: a boot error must not look like the program's end
 
@@ -193,11 +197,13 @@ _trap_exit:
 #
 # Three attempts; then CORESTATUS = 0xB007_00n0 and the core waits for JTAG:
 #   n = 1 no flash answers, 2 flash is empty, 3 not a WSH-1 image, 4 bad length, 5 bad checksum
+# and gpio28 (HOST_WAKE) is driven high to tell the watch's main processor (D30). It stays high
+# until a debugger starts a program or the chip is reset.
 # Nothing is started before the checksum of the whole image is right.
 #
 # s0 GPIO base     s1 SCK mask        a0 shift data    a1 bits left     a2 CRC
 # a3 polynomial    a4 SRAM pointer    a5 bytes left    t2 pins with the flash selected
-# gp start address tp attempts left   t0, t1 scratch
+# gp start address, then the pins to drive high after boot     tp attempts left     t0, t1 scratch
 # -----------------------------------------------------------------------------
 .org 0x400
 _flash_boot:
@@ -277,6 +283,7 @@ _flash_try:
   # Good image: hand its start address to the common start-up code
   lui     t0, 0x03000        # SOC_CTRL base
   sw      gp, 0(t0)          # BOOTADDR
+  li      gp, 0              # release all pins
   lui     ra, %hi(_start_program)
   addi    ra, ra, %lo(_start_program)
   j       _flash_release
@@ -290,15 +297,16 @@ _flash_fail:                 # t1 = error code << 4
   add     t0, t0, t1
   lui     t1, 0x03000        # SOC_CTRL base
   sw      t0, 8(t1)          # CORESTATUS
+  lui     gp, 0x10000        # gpio28 (HOST_WAKE): keep it high
   lui     ra, %hi(_jtag_wait)
   addi    ra, ra, %lo(_jtag_wait)
 
-_flash_release:              # GPIO block back to its reset state, then return to ra
-  lui     t0, 0x01880
+_flash_release:              # drive only the pins in gp (none after a good boot: the GPIO block
+  lui     t0, 0x01880        # is back in its reset state), then return to ra
   sw      t0, 0x180(s0)      # deselect
-  sw      zero, 0x080(s0)    # GPIO_EN first: nothing is driven any more
-  sw      zero, 0x000(s0)
-  sw      zero, 0x180(s0)
+  sw      gp, 0x080(s0)      # GPIO_EN first: the flash pins are not driven any more
+  sw      gp, 0x000(s0)      # GPIO_DIR: gpio28 low ...
+  sw      gp, 0x180(s0)      # ... then high, one clean edge
   jalr    zero, 0(ra)
 
 # Send the top a1 bits of a0, first bit = bit 31. Selects the flash; leaves it selected.

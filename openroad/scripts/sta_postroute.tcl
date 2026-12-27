@@ -6,8 +6,9 @@
 # extracted from the detailed routing by OpenRCX and IHP's pattern rules
 # (Croc leaves extraction commented out because it trims metal patches before
 # the database is written; this session writes nothing back, so that is harmless).
-# WSH_STA_RCX=0 falls back to a fresh global route + estimate_parasitics. Corners as loaded by init_tech.tcl (tt, ff);
-# WSH_STDCELL_TT_LIB, WSH_IO_TT_LIB and WSH_SRAM_TT_LIBS put slow libraries into corner
+# WSH_STA_RCX=0 falls back to a fresh global route + estimate_parasitics. Corners as loaded by init_tech.tcl:
+# tt and ff, plus ss (1.08 V, 125 C) with WSH_SLOW_CORNER=1 (v2 sign-off, scripts/signoff.sh). For v1.0's two-corner
+# database WSH_STDCELL_TT_LIB, WSH_IO_TT_LIB and WSH_SRAM_TT_LIBS put slow libraries into corner
 # "tt" (scripts/sta_slow.sh does it for all three: 1.08 V, 125 C).
 # Usage (from openroad/): [WSH_STDCELL_TT_LIB=...] STA_OUT=<dir> openroad -exit scripts/sta_postroute.tcl
 source scripts/startup.tcl
@@ -41,7 +42,8 @@ proc wsh_worst {dly scene} {
     }
     return $best
 }
-foreach corner {tt ff} {
+set corners [expr {$slow_corner ? {tt ff ss} : {tt ff}}]
+foreach corner $corners {
     puts "STA ${corner}_setup_ws_ns [wsh_worst max $corner]"
     puts "STA ${corner}_hold_ws_ns [wsh_worst min $corner]"
 }
@@ -49,7 +51,9 @@ sta::redirect_string_begin; report_tns -max -digits 3; set t [sta::redirect_stri
 puts "STA setup_tns_ns [lindex [string trim $t] end]"
 sta::redirect_string_begin; report_tns -min -digits 3; set t [sta::redirect_string_end]
 puts "STA hold_tns_ns [lindex [string trim $t] end]"
-report_checks -path_delay max -scenes tt -group_path_count 3 -fields {slew cap fanout} > $out/setup_tt.rpt
-report_checks -path_delay min -scenes ff -group_path_count 3 > $out/hold_ff.rpt
+foreach corner $corners {
+    report_checks -path_delay max -scenes $corner -group_path_count 3 -fields {slew cap fanout} > $out/setup_$corner.rpt
+    report_checks -path_delay min -scenes $corner -group_path_count 3 > $out/hold_$corner.rpt
+}
 report_check_types -max_slew -max_capacitance -max_fanout -violators > $out/drv.rpt
 report_clock_skew > $out/clock_skew.rpt

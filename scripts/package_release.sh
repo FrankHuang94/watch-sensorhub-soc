@@ -3,15 +3,15 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 #
-# WSH-1 Phase 8: collect the release assets in build/release/ (nothing is uploaded).
+# WSH-1 Phase 8: collect the release assets in build/release_<version>/ (nothing is uploaded).
 # Needs a finished layout, scripts/signoff.sh, scripts/power_routed.sh and the full DRC.
 # Refuses to package unless DRC and LVS were run on the very GDS being packaged.
-# Usage: scripts/package_release.sh [version]      default v1.0
+# Usage: scripts/package_release.sh [version]      default v2.0; v1.0 was packaged at its own tag
 set -euo pipefail
 cd "$(dirname "$0")/.."
-V=${1:-v1.0}
+V=${1:-v2.0}
 N=wsh1_ihp130_$V
-OUT=build/release
+OUT=build/release_$V
 GDS=klayout/out/croc.gapfilled.gds.gz
 DRC=klayout/drc-full-final
 SO=build/signoff
@@ -26,14 +26,11 @@ cp $GDS "$OUT/$N.gds.gz"
 gzip -9cn openroad/out/croc.v > "$OUT/${N}_netlist.v.gz"
 gzip -9cn yosys/out/croc_yosys.v > "$OUT/${N}_synth_netlist.v.gz"
 cp openroad/out/croc.sdc "$OUT/$N.sdc"
-gzip -9cn $SO/sta_tt/croc.spef > "$OUT/$N.spef.gz"
+gzip -9cn $SO/sta/croc.spef > "$OUT/$N.spef.gz"
 
 R=$OUT/reports
-mkdir -p "$R"/{timing_typical_fast,timing_slow,power,ir_drop,lvs,drc,layout,synthesis}
-cp $SO/sta_tt.txt $SO/sta_tt/*.rpt "$R/timing_typical_fast/"
-cp $SO/sta_ss.txt $SO/sta_ss/*.rpt "$R/timing_slow/"
-mv "$R/timing_slow/setup_tt.rpt" "$R/timing_slow/setup_slow.rpt"    # corner "tt" holds the slow libraries
-sed -i 's/_tt\b/_slow/; s/^Corner: tt/Corner: slow/' "$R/timing_slow/setup_slow.rpt"
+mkdir -p "$R"/{timing,power,ir_drop,lvs,drc,layout,synthesis}
+cp $SO/sta.txt $SO/sta/*.rpt "$R/timing/"    # corners tt, ff, ss (slow: 1.08 V, 125 C)
 cp build/power_routed/summary.md build/power_routed/s?.rpt build/power_routed/s?.rpt.annotation "$R/power/"
 cp $SO/ir.txt $SO/ir/*.loc "$R/ir_drop/"
 cp $SO/lvs.txt "$R/lvs/"; gzip -9cn build/lvs/run/croc_lvs_layout.log > "$R/lvs/lvs_run.log.gz"

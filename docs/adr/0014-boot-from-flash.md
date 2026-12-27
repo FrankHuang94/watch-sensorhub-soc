@@ -29,5 +29,13 @@ v1.0 and v1.1 wait for a JTAG debugger after power-up and after a watchdog reset
 - The board needs pull-ups on gpio19, gpio23 and gpio24 (chip selects float until something drives them) and a fixed level on gpio31.
 - The checksum finds accidents, not attackers: anyone who can write the flash can run code. Signed images are outside v2.
 - The watchdog is off until firmware starts it, so a program that passes the checksum but hangs before that point needs a power cycle.
-- A failed boot is visible over JTAG only. The watch processor is not told.
+- The error code is visible over JTAG only.
+
+## Amendment, Phase 13 (D30, approved by the owner 2026-12-27)
+
+After the third failed attempt the boot ROM drives gpio28 (`HOST_WAKE`) high as a plain GPIO output and keeps it high until a debugger starts a program or the chip is reset. Six instructions.
+
+- **A level, not a pulse:** the watch processor may still be asleep or starting, and cannot miss a level. A working hub releases the pin within about a second, so a pin that stays high right after reset, with nothing on the UART, means "no valid program". The watch can then rewrite the flash and reset the hub.
+- **Clean edge:** the ROM enables the pin low first, then sets it high. It is never driven during a good boot.
+- *Rejected:* a UART line. It could carry the error code, but the baud rate depends on the board's clock, which the ROM does not know.
 - +0.9 kGE.

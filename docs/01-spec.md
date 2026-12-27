@@ -144,7 +144,7 @@ still sees the input).
 | gpio25 | I2S_SCK | out | 1.042 MHz |
 | gpio26 | I2S_WS | out | 16.28 kHz |
 | gpio27 | I2S_SD | in | |
-| gpio28 | HOST_WAKE | out | polarity programmable |
+| gpio28 | HOST_WAKE | out | polarity programmable; high and staying high after reset = boot from flash failed (Phase 13); needs a board pull-down |
 | gpio19 | FLASH_CS_N | out | boot flash select, driven by the boot ROM only (Phase 10); needs a board pull-up, as do gpio23 and gpio24 |
 | gpio31 | BOOT_FLASH | in | strap read once after reset: high = boot from SPI flash, low = wait for JTAG (Phase 10) |
 | gpio0-18, 29-30 | Croc GPIO | | unchanged |
