@@ -1,7 +1,7 @@
 # 11: Starting without a debugger (Phase 10, v2)
 
 **In one paragraph.** v1 could not start by itself: after power-up, and again after a watchdog reset, it waited for a debugger. It now loads its program from a
-small external memory chip, checks it, and starts it, both times. The demo starts 15.8 ms after reset at 50 MHz. If the memory is missing, empty or damaged, the chip runs
+small external memory chip, checks it, and starts it, both times. The demo started 15.8 ms after reset at 50 MHz; since Phase 12 it takes 29.7 ms (see the table below). If the memory is missing, empty or damaged, the chip runs
 nothing, reports which problem it found, and waits for a debugger as before. This cost 0.9 kGE (0.9 % of the logic) and no new hardware block.
 
 ## Terms
@@ -57,18 +57,21 @@ Program the image at flash address 0: `scripts/make_flash_image.py sw/bin/wsh/hu
 ## The trade-offs
 
 **Software instead of hardware.** The chip already has an SPI block, but every transfer it makes selects one of the two sensors. Using it would have meant new
-hardware. Instead the CPU switches the pins itself, which takes 20.8 clock cycles per bit.
+hardware. Instead the CPU switches the pins itself, which took 20.8 clock cycles per bit in Phase 10 and takes 42.8 since Phase 12.
 
-| | Cycles | 50 MHz | 10 MHz (GF180) |
-|---|---|---|---|
-| Demo firmware, 3.9 KB | 787,959 (simulated) | **15.8 ms** | 79 ms |
-| Largest image, 16 KB | about 2.9 million (calculated) | about 57 ms | about 290 ms |
-| Three failed attempts, damaged 3.3 KB image | 2,043,844 (simulated) | 41 ms | 204 ms |
+| | Phase 10: cycles | at 50 MHz | Final v2: cycles | at 50 MHz |
+|---|---|---|---|---|
+| Demo firmware, 3.9 KB | 787,959 (simulated) | 15.8 ms | 1,485,200 (simulated) | **29.7 ms** |
+| Largest image, 16 KB | about 2.9 million (calculated) | about 57 ms | about 5.7 million (calculated) | about 115 ms |
+| Three failed attempts, damaged 3.3 KB image | 2,043,844 (simulated) | 41 ms | 3,867,306 (simulated) | 77 ms |
 
-The target was 50 ms at 50 MHz. The demo is well inside it; a program that filled the whole memory would miss it slightly.
+**Why it became slower.** Phase 12 put a register on the way to the peripherals to reach 50 MHz in weak chips. The boot ROM sits behind that register too, so every instruction of the loader now takes a tick longer to fetch.
+We only noticed in Phase 13, when a test log showed the new number. Programs in SRAM are not affected.
+
+The target was 50 ms at 50 MHz. The demo is inside it; the limit is now a program of about 6.9 KB, no longer 14 KB.
 
 **Reload after a crash, instead of restarting from memory.** The first idea (D21) was to restart from SRAM after a watchdog reset. But firmware changes its own data
-while it runs, and a crash may have overwritten code. Reloading takes 16 ms and starts from a known state.
+while it runs, and a crash may have overwritten code. Reloading takes about 30 ms and starts from a known state.
 
 **Check first, run later.** The program has to be copied to SRAM before its checksum is known. So the ROM does not jump until the last word has arrived and the checksum fits. The length
 is checked before it is used, or a damaged length could write outside the memory.
@@ -80,7 +83,7 @@ is checked before it is used, or a damaged length could write outside the memory
 | 1. The hub demo starts from flash with JTAG idle; results equal the golden models | PASS | `hub_flash`: all checks of `scripts/check_hub.py` pass, CPU asleep 99.12 % |
 | 2. After a watchdog reset the chip restarts by itself and firmware reads the correct cause | PASS | `flash_wdt`, `gl_flash_wdt` |
 | 3. Corrupted image, empty flash, missing flash: JTAG wait, distinct error code, no bad code run | PASS | 8 fault cases on RTL and gates; none fetched an instruction from SRAM |
-| 4. Strap low: existing tests pass; boot time ≤ 50 ms | PASS | full regression; 15.8 ms |
+| 4. Strap low: existing tests pass; boot time ≤ 50 ms | PASS | full regression; 15.8 ms (29.7 ms in the final v2) |
 
 | Fault injected | Error code in `CORESTATUS` |
 |---|---|

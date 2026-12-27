@@ -56,7 +56,7 @@ flowchart LR
   B --> M[Memory]
 ```
 
-The new register splits it in two. Memory does not pass it, so the program itself runs as fast as before.
+The new register splits it in two. Memory does not pass it, so the program itself runs as fast as before. The boot ROM does: loading the demo from flash takes 29.7 ms instead of 15.8 ms (found in Phase 13).
 
 **4. The signal engine does less per step.** Rounding, finding a peak and deciding whether it is a real step or heartbeat were one long step. They are three now. A sample takes 14 ticks, not 12, out of a million between two samples.
 
