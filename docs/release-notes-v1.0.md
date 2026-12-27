@@ -6,7 +6,7 @@ WSH-1 is an open-source wearable sensor-hub SoC (CVE2 RISC-V core, hardware step
 - **Power is 3-4x over target** after layout: 5.97 / 8.09 / 9.25 mW (idle / sensing / listening) against 1.5 / 2.0 / 3.0 mW.
 - **50 MHz holds at the typical corner only.** At 1.08 V and 125 °C the worst case is about 31 MHz.
 - **No stand-alone boot.** After power-up or a watchdog reset the CPU waits for a JTAG host.
-- **Antenna rule at intermediate steps** (found on 2026-12-27, after this layout was finished): 192 nets exceed the limit of 200 while the chip is being built up, although IHP's open rule deck, which looks at the finished chip, reports none. Some gates could be damaged during manufacturing. A repair is planned for v2.0.
+- **Antenna rule at intermediate steps** (found on 2026-12-27, after this layout was finished): 192 nets exceed the limit of 200 while the chip is being built up, although IHP's open rule deck, which looks at the finished chip, reports none. Some gates could be damaged during manufacturing. Fixed in v2.0.
 - No scan chains or SRAM self-test, no formal gate-to-RTL equivalence check, no electromigration or dynamic IR analysis, no foundry-run DRC.
 
 The full list, with evidence, a bring-up plan and what a real tape-out would still require: `docs/08-tapeout-readiness.md`. Pinout and bonding table: `docs/08-pinout.md`.

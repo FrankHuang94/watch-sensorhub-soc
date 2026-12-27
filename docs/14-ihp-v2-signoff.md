@@ -13,14 +13,14 @@ start without a debugger. Phases 10 to 12 fixed all three in the design. This ph
 |---|---|---|
 | Wiring violations | **0** | 0 |
 | Full design rules | _check running_ | 0 required |
-| Layout matches the schematic | _check running_ | match |
+| Layout matches the schematic (fill and seal ring included) | **match, 0 errors** | match |
 | Setup margin, slow corner (1.08 V, 125 °C) | **+0.53 ns at 50 MHz** | −12.0 ns |
 | Setup margin, typical / fast corner | +3.80 / +4.57 ns | +0.28 ns / not reported |
 | Hold margin, fast / typical / slow corner | +0.026 / +0.108 / +0.228 ns | +0.02 ns fast |
 | Antenna rule at every manufacturing step | **0 nets** over the limit | 192 nets |
-| Power idle / sensing / listening | _check running_ (limits 1.5 / 2.0 / 3.0) | 5.97 / 8.09 / 9.25 mW |
+| Power idle / sensing / listening | **1.07 / 1.07 / 1.66 mW** (limits 1.5 / 2.0 / 3.0) | 5.97 / 8.09 / 9.25 mW |
 | Firmware on the routed gates | **18 of 18**, including boot from flash and watchdog restart | 3 of 3 |
-| Drop in supply voltage | _check running_ | 1.1 % |
+| Drop in supply voltage, at 40 mW | **1.15 %** (13.8 mV) | 1.1 % |
 
 **Setup** asks whether a signal arrives before the clock edge that needs it; a slower clock helps. **Hold** asks whether it stays long enough after the edge; no clock setting helps, so a hold miss is a dead chip.
 A **corner** is a combination of manufacturing spread, voltage and temperature. Slow parts are worst for setup, fast parts for hold.
