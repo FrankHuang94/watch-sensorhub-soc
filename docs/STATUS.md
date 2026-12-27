@@ -3,7 +3,7 @@
 _Last updated: 2026-12-27, Phase 13 session (PR #16, Phase 12, merged by the owner's order on 2026-12-26)._
 
 ## Current phase
-**Phase 13 (final IHP v2 layout, sign-off, release v2.0): all acceptance criteria PASS on the final GDS; v2.0 is packaged;** branch `phase13-ihp-v2-layout`, PR open, waiting for the owner.
+**Phase 13 (final IHP v2 layout, sign-off, release v2.0): all acceptance criteria PASS on the final GDS; v2.0 is packaged;** branch `phase13-ihp-v2-layout`, PR #17 open, waiting for the owner.
 50 MHz at three corners with extracted wires (slow +0.53 ns setup, fast +0.026 ns hold), 1.07 / 1.07 / 1.66 mW after layout, 18 of 18 firmware tests on the routed gates, antenna rule clean at every manufacturing step.
 None of the releases is published yet (v1.0: B4, v1.1: B5, v2.0: B6; all owner actions).
 
@@ -78,7 +78,7 @@ None of the releases is published yet (v1.0: B4, v1.1: B5, v2.0: B6; all owner a
   `scripts/package_release.sh v2.0`; ADR 0017; phase doc `docs/14-ihp-v2-signoff.md`, notes `docs/release-notes-v2.0.md`. Antenna finding added to v1.0's notes.
 
 ## Next
-Owner merges the Phase 13 PR, publishes the releases (B4-B6) and decides D29: Phase 14, GF180 v2.1 (`docs/10-v2-plan.md`), or stop here. The GF180 gates have not been rebuilt with v2 changes.
+Owner merges PR #17 (Phase 13), publishes the releases (B4-B6) and decides D29: Phase 14, GF180 v2.1 (`docs/10-v2-plan.md`), or stop here. The GF180 gates have not been rebuilt with v2 changes.
  To rebuild v1.0 see `docs/08-tapeout-readiness.md`; to rebuild v1.1: `scripts/setup_gf180.sh`,
 `gf180/run_synthesis.sh`, `gf180/run_layout.sh <tag> --skip Magic.DRC` (≈ 4 h), `gf180/signoff.sh <tag>` (≈ 4.5 h), `gf180/sim_gate.sh`, `gf180/power.sh <tag>`,
 `gf180/package_release.sh <tag>`. Run the design-rule checks with nothing else on the machine (up to 5.6 GB per worker).
