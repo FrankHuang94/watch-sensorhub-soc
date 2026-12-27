@@ -12,7 +12,7 @@ start without a debugger. Phases 10 to 12 fixed all three in the design. This ph
 | Criterion | Result | v1.0 |
 |---|---|---|
 | Wiring violations | **0** | 0 |
-| Full design rules | _check running_ | 0 required |
+| Full design rules, all 33 rule tables | **0 required** (873 pad-spacing recommendations waived, as in v1.0) | 0 required |
 | Layout matches the schematic (fill and seal ring included) | **match, 0 errors** | match |
 | Setup margin, slow corner (1.08 V, 125 °C) | **+0.53 ns at 50 MHz** | −12.0 ns |
 | Setup margin, typical / fast corner | +3.80 / +4.57 ns | +0.28 ns / not reported |

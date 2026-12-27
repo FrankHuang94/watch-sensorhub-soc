@@ -3,7 +3,7 @@
 _Last updated: 2026-12-27, Phase 13 session (PR #16, Phase 12, merged by the owner's order on 2026-12-26)._
 
 ## Current phase
-**Phase 13 (final IHP v2 layout, sign-off, release v2.0): all checks on the final GDS pass except the full design-rule check, which is still running;** branch `phase13-ihp-v2-layout`, no PR yet.
+**Phase 13 (final IHP v2 layout, sign-off, release v2.0): all acceptance criteria PASS on the final GDS; v2.0 is packaged;** branch `phase13-ihp-v2-layout`, PR open, waiting for the owner.
 50 MHz at three corners with extracted wires (slow +0.53 ns setup, fast +0.026 ns hold), 1.07 / 1.07 / 1.66 mW after layout, 18 of 18 firmware tests on the routed gates, antenna rule clean at every manufacturing step.
 None of the releases is published yet (v1.0: B4, v1.1: B5, v2.0: B6; all owner actions).
 
@@ -94,7 +94,7 @@ checksums may then differ, so repeat the sign-off.
 `docs/release-notes-v1.1.md`, files from `gf180/package_release.sh` (sent to the owner on 2026-12-24).
 
 **B6: the v2.0 release is not published (open, owner action),** for the same reason as B4. Tag `v2.0-ihp-tapeout-ready` on `main` after the Phase 13 PR is merged, text `docs/release-notes-v2.0.md`,
-files from `scripts/package_release.sh v2.0`.
+files from `scripts/package_release.sh v2.0` (sent to the owner on 2026-12-27; checksums in the notes).
 
 **B1 (routing hotspot): resolved 2026-12-19** by pin-access padding (ADR 0011 item 9); detailed routing 0 violations.
 
@@ -159,7 +159,7 @@ OOM-killed and are not yet run.
 | Core utilization | 26.2 % | projected ~63 % | (no P&R this phase) | (no P&R) | (no P&R) | (no P&R) | (no P&R) | 58.0 % incl. SRAM macros (density 0.55, +4.5 % padding) | - | 75 % incl. SRAM (47 % outside it) | - | - | 61 % incl. SRAM macros (trial layout, density 0.50) | 61.4 % incl. SRAM macros |
 | Setup WNS / hold WS (post-route, 100 MHz) | 0.00 / +0.10 ns | (WSH target 50 MHz) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | (Phase 6/7) | post-synth @50 MHz: +0.555 (clk_sys +6.72) / +0.050 after hold repair (raw −0.160) | **post-route (OpenRCX) @50 MHz: +0.28 ns tt / +0.02 ns ff hold, TNS 0**; SS corner −12.0 ns | same, re-run: +0.28 / +0.02 ns; true slow corner −12.02 ns | **@10 MHz, worst of 9 corners: +2.16 / +0.35 ns** | post-synth: clk_sys +6.57 ns, worst +0.555 / hold +0.050 after repair | post-synth @50 MHz: +0.569 (clk_sys +6.78) / +0.052 after hold repair (raw −0.250) | **trial layout (planned wires) @50 MHz: slow corner +0.80 ns, fast hold +0.04 ns**; before layout, typical: clk_sys +9.40 ns | **post-route (OpenRCX) @50 MHz: setup +0.53 ss / +3.80 tt / +4.57 ff, hold +0.228 / +0.108 / +0.026 ns** |
 | Power (OpenROAD default activity) | 23.8 mW @100 MHz | targets S1/S2/S3 ≤ 1.5/2.0/3.0 mW @50 MHz | - | - | - | CPU asleep 99.12 % of the demo | SAIF, pre-layout: S1 4.80, S2 6.58, S3 7.58 mW @50 MHz | - | **post-layout, SAIF: S1 5.97, S2 8.09, S3 9.25 mW**; static IR drop 7.6 + 6.1 mV | SAIF, post-layout: S1 24.4, S2 33.2, S3 37.3 mW @10 MHz; IR drop 3.9 + 4.1 mV | - | **SAIF, pre-layout: S1 0.63, S2 0.63, S3 1.15 mW @50 MHz** | SAIF, pre-layout: 0.63 / 0.63 / 1.16 mW | **SAIF, post-layout: 1.07 / 1.07 / 1.66 mW @50 MHz**; IR drop 7.5 + 6.3 mV at 40 mW |
-| DRC minimal | 0 | - | - | - | - | - | - | route 0; **full DRC 0 required-rule markers** (873 recommended `Pad.*R` waived); **LVS match** | **LVS match on the released GDS** (fill + seal ring) | **full KLayout DRC 0; LVS match** (cell level) | - | - | - | route 0; antennas per step 0; **LVS match on the final GDS**; full DRC: _running_ |
+| DRC minimal | 0 | - | - | - | - | - | - | route 0; **full DRC 0 required-rule markers** (873 recommended `Pad.*R` waived); **LVS match** | **LVS match on the released GDS** (fill + seal ring) | **full KLayout DRC 0; LVS match** (cell level) | - | - | - | route 0; antennas per step 0; **LVS match on the final GDS**; full DRC: **0 required-rule markers** (873 recommended `Pad.*R` waived) |
 | Step error walk/run | - | −0.42 … 0 % | - | RTL = model (bit-exact) | - | SoC = model (end to end) | gate-level SE test PASS | - | - | - | - | - | - | routed-gate SE test PASS |
 | False steps at rest | - | 0 /min | - | RTL = model | - | - | - | - | - | - | - | - | - | - |
 | BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model | - | SoC = model (end to end) | gate-level SE test PASS | - | - | - | - | - | - | - |
@@ -307,7 +307,7 @@ All on the final GDS (`b35d9028...`) or the routed netlist behind it.
 | Detailed routing (stages 04, 04a, 04h) | 0 violations |
 | Antenna rule per manufacturing step | 0 nets above the limit (254 before the repair) |
 | Setup / hold, extracted wires, 50 MHz | tt +3.80 / +0.108, ff +4.57 / +0.026, ss +0.53 / +0.228 ns; total negative slack 0 |
-| Full DRC | _check running_ |
+| Full DRC (33 of 33 tables) | 0 required-rule markers; 873 recommended `Pad.*R` (waived, pad ring) |
 | LVS (fill and seal ring included) | netlists match, 0 errors |
 | Layout comparison (`scripts/gds_diff.py`) | finishing added only fill and the seal ring |
 | Static IR drop | 7.5 + 6.3 mV = 1.15 % at 40 mW |

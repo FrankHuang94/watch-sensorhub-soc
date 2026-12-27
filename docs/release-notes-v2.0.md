@@ -23,7 +23,7 @@ The full list and the bring-up plan: `docs/08-tapeout-readiness.md`. How this la
 ## What passes, on this exact GDS
 | Check | Result |
 |---|---|
-| Full DRC (IHP's open KLayout deck) | _check running_ |
+| Full DRC (IHP's open KLayout deck, all 33 rule tables) | 0 required-rule markers; 873 recommended pad-spacing markers waived (Croc's pad ring, as in v1.0) |
 | LVS, fill and seal ring included | netlists match (SRAM and pad cells left out on both sides) |
 | Setup after routing, extracted wires, 50 MHz | +3.80 ns typical, +4.57 ns fast, +0.53 ns slow |
 | Hold after routing | +0.108 ns typical, +0.026 ns fast, +0.228 ns slow |
@@ -46,5 +46,11 @@ Hardware is under the Solderpad Hardware License 0.51. The IHP and EZ130 cells i
 
 ## Checksums (SHA-256)
 ```
-(filled in when the files are packaged)
+bdfc1c82978fddc71c276c539191c015ed0a2d7efe9c32e79d8b7e0752b00fe0  LICENSES.tar.gz
+b35d902827a0151a60021e900d011c266e10eb0e57a05462a08365e05023e522  wsh1_ihp130_v2.0.gds.gz
+d34d71d24dadcbab1e805234f73a3c96e5923482f15f1c491fa02aa7c3c175b6  wsh1_ihp130_v2.0.sdc
+273f67b3adee5587e7a64d3803a7fca7ea86ff65f77a37a6a9207d9025c547cc  wsh1_ihp130_v2.0.spef.gz
+cd93c585c845ff14136af6955d9d63537306778ef97caad319f69d2a8df01f14  wsh1_ihp130_v2.0_netlist.v.gz
+8af0baaabf5ba20941b10adbd6531f1a95c6c4a833bca1cf3b493230299725b4  wsh1_ihp130_v2.0_reports.tar.gz
+5c9ed492c166b39817b4ed3a70eaff270a23861c180a940243ddf07a1a61f509  wsh1_ihp130_v2.0_synth_netlist.v.gz
 ```
