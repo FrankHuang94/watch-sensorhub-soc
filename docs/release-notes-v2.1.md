@@ -24,7 +24,7 @@ Details and comparison: `docs/15-gf180-v2.md`. Decisions: `docs/adr/0013-gf180-p
 |---|---|
 | Full design rules (KLayout, foundry deck), antenna, density | 0 violations |
 | Layout versus schematic (Netgen; standard cells, SRAMs and pads as foundry blocks) | match: 79,009 cell instances, 78,095 nets |
-| wafer.space precheck, chip-on-board | _still running_ |
+| wafer.space precheck, chip-on-board | pass: 0 violations (its optional Magic check was skipped) |
 | Timing after routing, extracted wires, 9 corners | 10 MHz: +2.85 ns setup, +0.29 ns hold, worst case |
 | Edges and loads against the foundry's library limits | 0 violations |
 | Firmware on the routed gates | 18 of 18 tests, including boot from flash and restart after a watchdog reset |
@@ -46,5 +46,11 @@ Hardware is under the Solderpad Hardware License 0.51. The GlobalFoundries cells
 
 ## Checksums (SHA-256)
 ```
-(added when the files are packaged)
+119e1dbb41711630f04d23599f29de5f460b05f1023f0ba9bef4ffbc72575474  LICENSES.tar.gz
+a5c5052afc1d096ceab3eefe0dd630ab8c41756cd262646cbffa3f2c60011fca  wsh1_gf180_v2.1.gds.gz
+f03fcb30d8d6cda550c25e9b25d52e998faeed77d80fbb2db614bb482fa18e58  wsh1_gf180_v2.1.sdc
+a4700ac67aba82416508cdcdcf30d05d19b73aa0eaccc2cb5ddc06300a9766fc  wsh1_gf180_v2.1.spef.gz
+9b506d2fe5f502fed5f9027f16ab925518a5cce1509337fe8945d4c0809d6e71  wsh1_gf180_v2.1_netlist.v.gz
+bc59c876a96e7fa311c66bf830bf754a7339ff287afa49415678c53ba19c36b7  wsh1_gf180_v2.1_reports.tar.gz
+b3b8b5adc80971dd2b6fa2b4e287da205fb071e03079eca7c2cf48f81e082e2b  wsh1_gf180_v2.1_synth_netlist.v.gz
 ```

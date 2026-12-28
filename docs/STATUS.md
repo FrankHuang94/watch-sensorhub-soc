@@ -1,9 +1,9 @@
 # WSH-1 status
 
-_Last updated: 2026-12-27, Phase 13 session (PR #16, Phase 12, merged by the owner's order on 2026-12-26)._
+_Last updated: 2026-12-28, Phase 14 session (PR #17, Phase 13, merged by the owner's order)._
 
 ## Current phase
-**Phase 14 (GF180 layout of v2, release v2.1): all criteria PASS except wafer.space's precheck, which is still running.** Branch `phase14-gf180-v2-layout`.
+**Phase 14 (GF180 layout of v2, release v2.1): all criteria PASS, PR open.** Branch `phase14-gf180-v2-layout`.
 10 MHz at all 9 corners with extracted wires (worst setup +2.85 ns, hold +0.29 ns), 5.73 / 5.75 / 7.53 mW after layout (v1.1: 24.4 / 33.2 / 37.3), 18 of 18 firmware tests on the routed gates, boot from flash included.
 This is the last phase of the v2 plan. None of the releases is published yet (B4-B7, owner actions).
 
@@ -99,7 +99,7 @@ checksums may then differ, so repeat the sign-off.
 files from `scripts/package_release.sh v2.0` (sent to the owner on 2026-12-27; checksums in the notes).
 
 **B7: the v2.1 GF180 release is not published (open, owner action),** for the same reason as B4. Tag `v2.1-gf180-tapeout-ready` on `main` after the Phase 14 PR is merged, text `docs/release-notes-v2.1.md`,
-files from `gf180/package_release.sh g1 v2.1`.
+files from `gf180/package_release.sh g1 v2.1` (sent to the owner on 2026-12-28; checksums in the notes).
 
 **B1 (routing hotspot): resolved 2026-12-19** by pin-access padding (ADR 0011 item 9); detailed routing 0 violations.
 
@@ -171,8 +171,8 @@ OOM-killed and are not yet run.
 | BPM ±5 (clean) | - | 100 % of readings, MAE 0.62 | - | RTL = model | - | SoC = model (end to end) | gate-level SE test PASS | - | - | - | - | - | - | - | - |
 | VAD detection ≥ 10 dB / false triggers | - | ≥ 98.5 % / 0 per 241 min | - | - | RTL = model (bit-exact): ≥ 98.5 % / 0 per 241 min (= model) | SoC = model; wake: pin 2 cycles, C handler 54 | gate-level VAD test PASS | - | - | - | - | wake: C handler 54 cycles | wake: pin 2 cycles, C handler 65 cycles | routed-gate VAD test PASS | routed-gate VAD test PASS |
 | Model suite runtime | - | 51 s (4 procs) | 51 s | SE bench 283 s (638,500 samples) | VAD bench: 129 traces, 478 M samples, 3 shards ≈ 45 min | regress.sh ≈ 18 min; CI 7.8 min (cached) | power flow ≈ 20 min (3 parallel gate-level sims) | - | - | - | - | - | - | - | - |
-| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s | synth ≈ 7 min (shared CPU with sims); 50 MHz re-run ≈ 7 min | hub demo sim 438 s (50 M cycles) | synth 57 s (was ~6 min); STA 30 s | place 7 min, CTS 2 min, GRT+repair 4 min, DRT 1 h 41 min; full DRC 7 h 8 min sequential (resumable) | signoff.sh ≈ 40 min; routed power ≈ 20 min | layout ≈ 4 h incl. DRC; power 12 min | - | - | synth 2.5 min; trial layout 20 min | backend ≈ 3 h + antenna repair 65 min; signoff.sh 34 min; routed power 9 min | layout 3 h 15 min incl. DRC (wiring 11 min); power 4 min; precheck _precheck still running_ |
-| Disk used (VM `/`) | 13 GB | 14 GB | 14 GB | 14 GB | 14 GB | 13 GB | 13 GB | 15 GB → 17 GB | 17 GB | 47 GB (two tool sets, two PDK versions) | 46 GB | 46 GB | 48 GB | 50 GB | 50 GB |
+| Runtime synth / backend / DRC | 198 s / 80 min / 845 s | iDMA-on synth 271 s, M-on synth 237 s | synth 285 s | synth 359 s | synth ≈ 7 min (shared CPU with sims); 50 MHz re-run ≈ 7 min | hub demo sim 438 s (50 M cycles) | synth 57 s (was ~6 min); STA 30 s | place 7 min, CTS 2 min, GRT+repair 4 min, DRT 1 h 41 min; full DRC 7 h 8 min sequential (resumable) | signoff.sh ≈ 40 min; routed power ≈ 20 min | layout ≈ 4 h incl. DRC; power 12 min | - | - | synth 2.5 min; trial layout 20 min | backend ≈ 3 h + antenna repair 65 min; signoff.sh 34 min; routed power 9 min | layout 3 h 15 min incl. DRC (wiring 11 min); power 4 min; precheck precheck 3 h 14 min |
+| Disk used (VM `/`) | 13 GB | 14 GB | 14 GB | 14 GB | 14 GB | 13 GB | 13 GB | 15 GB → 17 GB | 17 GB | 47 GB (two tool sets, two PDK versions) | 46 GB | 46 GB | 48 GB | 50 GB | 53 GB |
 
 ## Session log
 | Session | Phase | Result |
@@ -195,7 +195,7 @@ OOM-killed and are not yet run.
 | 9 (cont.) | 11 | Clock gating with unbounded proofs; found: SPI select stuck when switched off mid-transfer, power window that missed two of three sensor reads |
 | 9 (2026-12-26) | 12 | PR #15 merged; slow corner −11.4 → +0.80 ns in a trial layout: three corners in the flow, faster gates for CPU and bus, bus register stage, signal engine split |
 | 10 (2026-12-26 to 27) | 13 | PR #16 merged; final v2 layout: three corners, power and firmware pass; found and repaired 254 antenna nets that IHP's open deck does not see (v1.0 has 192) |
-| 10 (2026-12-28) | 14 | PR #17 merged; GF180 layout of v2 in one run: _precheck still running_ |
+| 10 (2026-12-28) | 14 | PR #17 merged; GF180 layout of v2 in one run, all sign-off checks incl. wafer.space's precheck PASS; v2.1 packaged; PR opened |
 
 ## Phase 2 test status
 | Check | Result |
@@ -334,7 +334,7 @@ Final run `g1`, GDS `123d0766...`.
 | Full KLayout DRC | PASS: 0 violations, 733 of 733 rules run |
 | LVS (Netgen) | PASS: 79,009 instances, 78,095 nets, circuits match uniquely; library cells, SRAMs and pads are black boxes |
 | Released GDS = checked layout + fill + seal ring | PASS (`gf180/gds_diff.py`) |
-| wafer.space precheck (`f4fd988`, identical to the current one on 2026-12-28) | _precheck still running_ |
+| wafer.space precheck (`f4fd988`, identical to the current one on 2026-12-28) | PASS: 0 violations, 733 of 733 rules; optional Magic check skipped |
 | Firmware on the synthesized / routed gates (`gf180/sim_gate.sh`) | PASS 18/18 / PASS 18/18 |
 | Power (`gf180/power.sh`, 97.8 % of pins annotated) | 5.73 / 5.75 / 7.53 mW |
 | IHP | no RTL or IHP flow file changed except `scripts/sim_routed.sh` (shared test table), re-run on the v2.0 netlist: 18 of 18 PASS |
