@@ -6,13 +6,13 @@
 # WSH-1 Phase 8: power AFTER layout for the three scenarios of scripts/power.sh, on the
 # routed netlist (openroad/out/croc.v: clock tree, buffers, multi-bit flops) with wires
 # extracted by OpenRCX. Needs scripts/sim_routed.sh to have run once (it prepares the
-# routed netlist and models) and build/signoff/sta_tt/croc.spef (scripts/signoff.sh).
+# routed netlist and models) and build/signoff/sta/croc.spef (scripts/signoff.sh).
 # Output: build/power_routed/s{1,2,3}.rpt and summary.md
 # Usage: scripts/power_routed.sh [--no-build] [--no-sim]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT=$PWD/build/power_routed
-SPEF=$PWD/build/signoff/sta_tt/croc.spef
+SPEF=$PWD/build/signoff/sta/croc.spef
 MDIR=obj_dir_routed_saif
 BUILD=1; SIM=1
 for a in "$@"; do case $a in --no-build) BUILD=0 ;; --no-sim) BUILD=0; SIM=0 ;; *) echo "unknown option $a"; exit 2 ;; esac; done

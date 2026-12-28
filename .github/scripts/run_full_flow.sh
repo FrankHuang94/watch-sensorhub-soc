@@ -42,6 +42,7 @@ record_stage floorplan openroad ./run_backend.sh --floorplan
 record_stage placement openroad ./run_backend.sh --placement
 record_stage cts openroad ./run_backend.sh --cts
 record_stage routing openroad ./run_backend.sh --routing
+record_stage antenna openroad ./run_backend.sh --antenna
 record_stage finishing openroad ./run_backend.sh --finishing
 (
     cd openroad

@@ -32,6 +32,9 @@ The layout tools had never been shown that corner, and three kinds of path were 
 - See the results in `docs/13-slow-corner.md`: trial layout +0.80 ns setup at the slow corner, +0.04 ns hold at the fast one. No slower clock is needed.
 - +7.3 kGE (104.9 → 112.2). Power before layout is unchanged.
 - Firmware sees every access to a peripheral or sensor-hub register take one cycle longer. The C interrupt handler starts 65 cycles after an event, not 54 (0.2 µs more). The wake pin does not go through the bus: still 2 cycles.
+- **Overlooked in Phase 12, found in Phase 13:** the boot ROM is behind the same register, and instruction fetches do need an access every cycle. Code in the ROM runs at about half speed: booting the 3.9 KB demo takes
+  1,485,200 cycles (29.7 ms) instead of 787,959 (15.8 ms). Confirmed by simulating the same RTL without the register. Accepted (D33): the 50 ms target holds up to about 6.9 KB. A two-entry register like PULP's
+  `obi_cut` would restore the speed for about 70 more flip-flops, a new bus proof and a new timing trial.
 - The proof of the bus clock gate (ADR 0015) now covers requests that wait in the new stage.
 
 ## Rejected

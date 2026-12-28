@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # WSH-1 Phase 8: sign-off checks on the final layout, reports in build/signoff/.
-#   timing (typical/fast, then slow corner), static IR drop, "finishing changed nothing"
+#   timing (typical, fast and slow corner), static IR drop, "finishing changed nothing"
 #   layout comparison, LVS on the finished GDS. One at a time: together they exceed 15 GB.
 # Full DRC is separate (≈ 7 h): klayout/scripts/drc_resumable.py. Power: scripts/power_routed.sh.
 # Usage: scripts/signoff.sh [--no-lvs]     Exit 1 if a check fails.
@@ -16,14 +16,15 @@ mkdir -p "$OUT" build/logs
 rc=0
 verdict() { if [[ $1 == 0 ]]; then echo "PASS  $2"; else echo "FAIL  $2"; rc=1; fi; }
 
-(cd openroad && STA_OUT="$OUT/sta_tt" openroad -exit scripts/sta_postroute.tcl) > "$OUT/sta_tt.log" 2>&1
-grep "^STA" "$OUT/sta_tt.log" > "$OUT/sta_tt.txt"
-awk '/_ws_ns/ && $3 < 0 {bad = 1} /_ws_ns/ {n++} END {exit bad || n < 4}' "$OUT/sta_tt.txt"
-verdict $? "timing, typical and fast corner: $(grep -E 'tt_setup|ff_hold' "$OUT/sta_tt.txt" | tr '\n' ' ')"
-
-scripts/sta_slow.sh "$OUT/sta_ss" > "$OUT/sta_ss.log" 2>&1
-grep "^STA" "$OUT/sta_ss.log" | sed 's/STA tt_/STA slow_/' > "$OUT/sta_ss.txt"
-echo "INFO  slow corner (not a sign-off corner, D17): $(grep slow_setup "$OUT/sta_ss.txt")"
+[[ -f build/pdk_extra/ez130_8t_ss_1p08v_125c.lib ]] || scripts/fetch_pdk_extras.sh
+(cd openroad && WSH_SLOW_CORNER=1 STA_OUT="$OUT/sta" openroad -exit scripts/sta_postroute.tcl) > "$OUT/sta.log" 2>&1
+grep "^STA" "$OUT/sta.log" > "$OUT/sta.txt"
+# worst slack and total negative slack: a violation of a few ps must not round to 0.00 and pass
+awk '/_(ws|tns)_ns/ && ($3 < 0 || $3 ~ /^-/ || $3 == "") {bad = 1} /_ws_ns/ {n++} /_tns_ns/ {t++}
+     END {exit bad || n < 6 || t < 2}' "$OUT/sta.txt"
+verdict $? "timing, three corners: $(grep "_ws_ns" "$OUT/sta.txt" | sed 's/STA //' | tr '\n' ' ')"
+[[ $(awk '/antenna_nets/ {print $3}' "$OUT/sta.txt") == 0 ]]
+verdict $? "antenna rule at every manufacturing step: $(awk '/antenna_nets/ {print $3}' "$OUT/sta.txt") nets above the limit"
 
 (cd openroad && IR_OUT="$OUT/ir" openroad -exit scripts/ir_drop.tcl) > "$OUT/ir.log" 2>&1
 grep -E "^IR net|Total power|Supply voltage|IR drop|Percentage" "$OUT/ir.log" > "$OUT/ir.txt"

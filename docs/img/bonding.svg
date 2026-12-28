@@ -85,8 +85,8 @@
 <text x="758.0" y="467.5" fill="#222222">40  GPIO17</text>
 <rect x="716.4" y="426.3" width="21.0" height="21.0" fill="#4a78b5"/>
 <text x="758.0" y="440.8" fill="#222222">41  GPIO18</text>
-<rect x="716.4" y="399.6" width="21.0" height="21.0" fill="#4a78b5"/>
-<text x="758.0" y="414.1" fill="#222222">42  GPIO19</text>
+<rect x="716.4" y="399.6" width="21.0" height="21.0" fill="#1f7a5c"/>
+<text x="758.0" y="414.1" fill="#222222">42  FLASH_CS_N</text>
 <rect x="716.4" y="372.9" width="21.0" height="21.0" fill="#1f7a5c"/>
 <text x="758.0" y="387.4" fill="#222222">43  SPI_SCK</text>
 <rect x="716.4" y="346.2" width="21.0" height="21.0" fill="#1f7a5c"/>
@@ -117,8 +117,8 @@
 <text transform="translate(467.5,142.0) rotate(-90)" fill="#222222">56  GPIO29</text>
 <rect x="426.3" y="162.6" width="21.0" height="21.0" fill="#4a78b5"/>
 <text transform="translate(440.8,142.0) rotate(-90)" fill="#222222">57  GPIO30</text>
-<rect x="399.6" y="162.6" width="21.0" height="21.0" fill="#4a78b5"/>
-<text transform="translate(414.1,142.0) rotate(-90)" fill="#222222">58  GPIO31</text>
+<rect x="399.6" y="162.6" width="21.0" height="21.0" fill="#1f7a5c"/>
+<text transform="translate(414.1,142.0) rotate(-90)" fill="#222222">58  BOOT_FLASH</text>
 <rect x="372.9" y="162.6" width="21.0" height="21.0" fill="#4a78b5"/>
 <text transform="translate(387.4,142.0) rotate(-90)" fill="#222222">59  unused0</text>
 <rect x="346.2" y="162.6" width="21.0" height="21.0" fill="#4a78b5"/>

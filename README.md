@@ -8,16 +8,17 @@ It goes from a written specification to a finished chip layout with **open tools
 [Croc](https://github.com/pulp-platform/croc), the teaching SoC from ETH Zurich and the University of Bologna.
 The repository is also a record of learning chip design: every phase has a plain-language write-up.
 
-![WSH-1 layout](docs/img/layout_p7_chip.png)
+![WSH-1 layout](docs/img/layout_v2_chip.png)
 
-*The 2 × 2 mm layout: pads around the edge, two SRAM banks on the left, logic between and beside them.*
+*The 2 × 2 mm layout (v2.0): pads around the edge, two SRAM banks on the left, logic between and beside them.*
 
-> **Status: laid out and checked, not fabricated.** The layout passes design-rule and
-> layout-versus-schematic checks and meets 50 MHz at the typical corner. It misses its power target, needs a JTAG host to boot, and
-> manages about 31 MHz at the worst-case corner. The [readiness checklist](docs/08-tapeout-readiness.md) lists every gap.
+> **Status: laid out and checked, not fabricated.** The second version (v2.0) starts by itself from a flash chip, meets its power
+> targets and reaches 50 MHz even on slow, hot parts. The first (v1.0) did none of the three. There is no production test yet; the
+> [readiness checklist](docs/08-tapeout-readiness.md) lists every gap.
 
-**Download the chip** (GDS, netlist, constraints, reports): `v1.0-ihp-tapeout-ready` on the
-[releases page](https://github.com/FrankHuang94/watch-sensorhub-soc/releases), once published ([release notes](docs/release-notes-v1.0.md)).
+**Download the chip** (GDS, netlist, constraints, reports): `v2.0-ihp-tapeout-ready` on the
+[releases page](https://github.com/FrankHuang94/watch-sensorhub-soc/releases), once published ([release notes](docs/release-notes-v2.0.md);
+[v1.0](docs/release-notes-v1.0.md), [v1.1 for GF180](docs/release-notes-v1.1.md)).
 
 ## How it works
 
@@ -47,13 +48,13 @@ flowchart LR
 | Heart rate within 5 BPM (clean signal) | 100 % of readings | 95 % | ✅ |
 | Speech detected at ≥ 10 dB signal-to-noise | ≥ 98.5 %, 0 false triggers in 241 min of noise | 95 %, < 1 per min | ✅ |
 | Hardware versus Python model | bit-exact on every test trace | bit-exact | ✅ |
-| CPU asleep in the 6-second demo | 99.12 % | ≥ 90 % | ✅ |
+| CPU asleep in the 6-second demo | 98.98 % | ≥ 90 % | ✅ |
 | Event to wake pin | 2 clock cycles (40 ns) | ≤ 2 | ✅ |
-| Sensor-hub logic / whole chip | ≈ 48 / 103.7 kGE | ≤ 60 kGE for the hub | ✅ |
-| Clock, typical corner, after layout | 50 MHz, +0.28 ns to spare | 50 MHz | ✅ |
-| Clock, slow corner (1.08 V, 125 °C) | v1.0: about 31 MHz; v2 trial layout: 50 MHz, +0.80 ns to spare | v2: 50 MHz | ⚠️ |
+| Sensor-hub logic / whole chip | 49.3 / 112.3 kGE | ≤ 60 kGE for the hub | ✅ |
+| Clock after layout, slow / typical corner | 50 MHz, +0.53 / +3.80 ns to spare (v1.0: about 31 / 50 MHz) | 50 MHz | ✅ |
+| Start-up from a flash chip, without a debugger | 29.7 ms for the demo (v1.0: not possible) | ≤ 50 ms | ✅ |
 | Design rules (full deck) / layout versus schematic | 0 required-rule violations / match | clean | ✅ |
-| Power after layout: idle / sensing / listening | 5.97 / 8.09 / 9.25 mW | 1.5 / 2.0 / 3.0 mW | ❌ |
+| Power after layout: idle / sensing / listening | 1.07 / 1.07 / 1.66 mW (v1.0: 5.97 / 8.09 / 9.25) | 1.5 / 2.0 / 3.0 mW | ✅ |
 
 Accuracy is measured on synthetic motion, pulse and audio signals, not on people. (kGE = thousand 2-input NAND gates of area.)
 
@@ -79,7 +80,7 @@ scripts/setup_cloud.sh                 # toolchain, about 1.2 GB
 scripts/regress.sh                     # all tests, about 20 min
 
 cd yosys    && ./run_synthesis.sh --synth                               # RTL to gates, 1 min
-cd ../openroad && ./run_backend.sh --all                                # gates to layout, about 2.5 h
+cd ../openroad && ./run_backend.sh --all                                # gates to layout, about 4 h with the antenna repair
 cd ../klayout  && ./run_finishing.sh --gds --seal --fill --gap-fill     # final GDS
 ```
 
@@ -119,6 +120,7 @@ Each write-up explains what was built, the trade-offs with numbers, what broke, 
 | [11](docs/11-flash-boot.md) | v2: starting without a debugger, from a flash chip |
 | [12](docs/12-clock-gating.md) | v2: stopping the clocks of idle blocks |
 | [13](docs/13-slow-corner.md) | v2: 50 MHz for the slowest chips too |
+| [14](docs/14-ihp-v2-signoff.md) | v2: the final layout and its sign-off |
 
 Reference: [register map](docs/regmap.md) · [verification plan](docs/verification-plan.md) ·
 [decision records](docs/adr) · [project status](docs/STATUS.md) · [Croc's own README](docs/croc-README.md)

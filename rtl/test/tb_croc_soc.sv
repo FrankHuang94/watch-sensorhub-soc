@@ -159,6 +159,10 @@ module tb_croc_soc #(
     assign gpio_pad[i] = (TbDrives[i] || (gpio_loop && i inside {[4:7]})) ? gpio_in[i] : 1'bz;
     assign gpio_out[i] = gpio_pad[i];
   end
+  // The board's pull-ups on the three chip selects (flash, IMU, PPG), as in the RTL branch above
+  pullup (gpio_pad[19]);
+  pullup (gpio_pad[23]);
+  pullup (gpio_pad[24]);
   assign gpio_out_en = ~TbDrives;
   int unsigned hb_tck, hb_tdo, hb_clk;
   always @(posedge jtag_tck) hb_tck++;
@@ -298,14 +302,15 @@ module tb_croc_soc #(
     // netlist has no signals to look at. Do what a real JTAG host would: see the debug module drop
     // out, connect again, wake the boot ROM and carry on polling. Pins only.
     if ($test$plusargs("wdt_bite")) begin
-      automatic dm::dmcontrol_t dmcontrol;
-      do i_vip.jtag_dbg.read_dmi_exp_backoff(dm::DMControl, dmcontrol);
-      while (dmcontrol.dmactive);
-      $display("@%t | [TB] watchdog bite: debug module reset, reconnecting", $time);
-      i_vip.jtag_init();
+      wsh_reconnect();
       i_vip.jtag_write_reg32(ClintBaseAddr, 32'h1);
     end
     `endif
+    // Phase 13: starting a program over JTAG ends the failure signal of the boot ROM
+    if ($test$plusargs("expect_boot_error")) begin
+      repeat (500) @(posedge sys_clk);
+      if (gpio_out[28] === 1'b1) $fatal(1, "[TB] FAIL: gpio28 still high after a program was started over JTAG");
+    end
     $display("@%t | [CORE] Wait for end of code...", $time);
     i_vip.jtag_wait_for_eoc(tb_data);
 
@@ -313,6 +318,16 @@ module tb_croc_soc #(
     repeat(50) @(posedge sys_clk);
     $finish();
   end
+
+  `ifdef TARGET_NETLIST_ROUTED
+  task automatic wsh_reconnect();
+    automatic dm::dmcontrol_t dmcontrol;
+    do i_vip.jtag_dbg.read_dmi_exp_backoff(dm::DMControl, dmcontrol);
+    while (dmcontrol.dmactive);
+    $display("@%t | [TB] watchdog bite: debug module reset, reconnecting", $time);
+    i_vip.jtag_init();
+  endtask
+  `endif
 
   // WSH-1 Phase 11, +attach_sleeping (sw/test/test_wsh_sleep.c): the program sleeps with nobody on
   // JTAG. Check that the clocks really stop, then attach as a debugger would: halt the sleeping
@@ -411,7 +426,13 @@ module tb_croc_soc #(
   always @(posedge sys_clk) begin
     wsh_cycles++;
     if (wsh_ifetch_sram) wsh_sram_fetch++;
+    // Phase 13: however it was started, a program finds every pin released by the boot ROM
+    if (wsh_ifetch_sram && wsh_sram_fetch == 0 && gpio_out_en != 0)
+      $fatal(1, "[TB] FAIL: pins driven when the program starts: %h", gpio_out_en);
   end
+  // Phase 13, failure signal of the boot ROM on gpio28: rising edges before a program runs
+  int unsigned wsh_boot_fail_edges;
+  always @(posedge (gpio_out[28] & gpio_out_en[28])) if (wsh_sram_fetch == 0) wsh_boot_fail_edges++;
   initial begin
     @(posedge i_croc_soc.wdt_rst_q);
     $display("@%t | [TB] watchdog bite: SoC reset", $time);
@@ -482,14 +503,25 @@ module tb_croc_soc #(
   // Phase 10: the chip starts by itself. Boot time is measured from the end of reset to the first
   // instruction fetched from SRAM. The end is reported in the JTAG host's words, for the test runners.
   // +expect_boot_error=<n>: the boot must fail with this code, run nothing from SRAM (not even
-  // when a debugger halts and resumes the core), and release the pins.
+  // when a debugger halts and resumes the core), and drive one pin only: gpio28 (HOST_WAKE), high.
   task automatic wsh_flash_boot();
     int unsigned expect_err;
     int unsigned t0;
     `ifdef TARGET_NETLIST_ROUTED
     // pins only: the JTAG host polls CORESTATUS once in a while
-    i_vip.jtag_init();
-    i_vip.jtag_wait_for_eoc(tb_data);
+    if ($value$plusargs("expect_boot_error=%d", expect_err) != 0) begin
+      wait (gpio_out[28] === 1'b1);
+      $display("@%t | [TB] boot failure signalled on gpio28", $time);
+      i_vip.jtag_init();
+      i_vip.jtag_read_reg32(CoreStatusAddr, tb_data);
+      if (tb_data != 32'hB007_0000 + (expect_err << 4)) $fatal(1, "[TB] FAIL: CORESTATUS %h, expected boot error %0d", tb_data, expect_err);
+      if (gpio_out[28] !== 1'b1) $fatal(1, "[TB] FAIL: gpio28 did not stay high");
+      $display("@%t | [TB] boot error %0d reported, waiting for JTAG", $time, expect_err);
+    end else begin
+      i_vip.jtag_init();
+      if ($test$plusargs("wdt_bite")) wsh_reconnect();  // the chip restarts from flash by itself
+      i_vip.jtag_wait_for_eoc(tb_data);
+    end
     `else
     t0 = wsh_cycles;
     if ($value$plusargs("expect_boot_error=%d", expect_err) != 0) begin
@@ -501,11 +533,13 @@ module tb_croc_soc #(
       i_vip.jtag_resume();
       repeat (2000) @(posedge sys_clk);
       if (wsh_sram_fetch != 0) $fatal(1, "[TB] FAIL: code was fetched from SRAM after a failed boot");
-      if (gpio_out_en != 0) $fatal(1, "[TB] FAIL: pins still driven: %h", gpio_out_en);
+      if (gpio_out_en != GpioCount'(1) << 28 || !gpio_out[28] || wsh_boot_fail_edges != 1)
+        $fatal(1, "[TB] FAIL: failure signal: enables %h, gpio28 %b, %0d edges", gpio_out_en, gpio_out[28], wsh_boot_fail_edges);
       $display("@%t | [TB] boot error %0d reported, nothing started, waiting for JTAG", $time, expect_err);
     end else begin
       wait (wsh_sram_fetch != 0);
       $display("@%t | [TB] boot from flash: first instruction from SRAM after %0d cycles", $time, wsh_cycles - t0);
+      if (wsh_boot_fail_edges != 0) $fatal(1, "[TB] FAIL: failure signalled, but the boot succeeded");
       wait (wsh_core_status != 0);
       if (wsh_core_status == 32'h1)
         $display("@%t | [JTAG] Simulation finished: SUCCESS (booted from flash)", $time);

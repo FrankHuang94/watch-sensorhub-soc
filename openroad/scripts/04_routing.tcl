@@ -27,6 +27,35 @@
 ###############################################################################
 source scripts/startup.tcl
 
+# Routing resources that the planner may not use fully
+proc wsh_routing_resources {} {
+    set_global_routing_layer_adjustment TopMetal1 0.20
+    # WSH-1 (ADR 0015): the SRAMs' power rings turn at the corners that face the logic. The global router
+    # does not see how little room is left there and sends too many wires past them, so tell it that the
+    # area around each corner is mostly full.
+    foreach inst [[ord::get_db_block] getInsts] {
+        if {![[$inst getMaster] isBlock]} {continue}
+        set b [$inst getBBox]
+        set x [expr {[$b xMax] / 1000.0}]
+        foreach y [list [expr {[$b yMin] / 1000.0}] [expr {[$b yMax] / 1000.0}]] {
+            foreach l {Metal2 Metal3 Metal4} {
+                set_global_routing_region_adjustment \
+                    [list [expr {$x-10}] [expr {$y-10}] [expr {$x+15}] [expr {$y+15}]] -layer $l -adjustment 0.6
+            }
+        }
+    }
+}
+
+# WSH-1 (Phase 13): WSH_RESUME_DRT=1 continues from the checkpoint after timing repair, for when a VM restart
+# interrupted detailed routing. The planned wires (guides) are stored in the checkpoint.
+if {[info exists ::env(WSH_RESUME_DRT)] && $::env(WSH_RESUME_DRT)} {
+load_checkpoint 04-01_${proj_name}.grt_repaired
+wsh_apply_padding
+setDefaultParasitics
+set_dont_use $dont_use_cells
+wsh_routing_resources
+set_routing_layers -signal Metal2-TopMetal1 -clock Metal2-TopMetal1
+} else {
 # Load checkpoint from previous stage
 load_checkpoint 03_${proj_name}.cts
 wsh_apply_padding
@@ -45,21 +74,7 @@ utl::report "# 04-01: Global Route"
 utl::report "###############################################################################"
 
 # Reduce TM1 to avoid too much routing there (bigger tracks -> bad for routing)
-set_global_routing_layer_adjustment TopMetal1 0.20
-# WSH-1 (ADR 0015): the SRAMs' power rings turn at the corners that face the logic. The global router
-# does not see how little room is left there and sends too many wires past them, so tell it that the
-# area around each corner is mostly full.
-foreach inst [[ord::get_db_block] getInsts] {
-    if {![[$inst getMaster] isBlock]} {continue}
-    set b [$inst getBBox]
-    set x [expr {[$b xMax] / 1000.0}]
-    foreach y [list [expr {[$b yMin] / 1000.0}] [expr {[$b yMax] / 1000.0}]] {
-        foreach l {Metal2 Metal3 Metal4} {
-            set_global_routing_region_adjustment \
-                [list [expr {$x-10}] [expr {$y-10}] [expr {$x+15}] [expr {$y+15}]] -layer $l -adjustment 0.6
-        }
-    }
-}
+wsh_routing_resources
 set_routing_layers -signal Metal2-TopMetal1 -clock Metal2-TopMetal1
 
 utl::report "Global route"
@@ -82,9 +97,12 @@ utl::report "Perform buffer insertion..."
 repair_design -verbose
 
 utl::report "Repair setup and hold violations..."
-repair_timing -setup -setup_margin $setupMargin -verbose -repair_tns 100
-# WSH-1 (ADR 0016): 0.13 ns hold margin (Croc: 0.1). Above 0.14 ns the plain flop-to-flop paths start to
-# count: 0.2 ns took 6,272 buffers instead of 672
+# WSH-1 (Phase 13): this step aims 0.2 ns lower than the ones before it. On the final v2 netlist the worst slack
+# in the repair table stops moving after ~70 iterations, and the hundreds that follow ran into a memory bug of
+# this OpenROAD (rsz::SetupLegacyBase::rankPathDrivers: signal 11 in the last-gasp pass once, signal 6 in the main
+# pass the next time, same input). A lower goal leaves fewer endpoints to work on (423, not 542) and no last-gasp
+# pass; the third run went through. Judge the result by 04-01_*.grt_repaired.rpt, not by that table.
+repair_timing -setup -setup_margin [expr {$setupMargin - 0.2}] -skip_last_gasp -verbose -repair_tns 100
 repair_timing -hold -hold_margin 0.13 -verbose -repair_tns 100
 
 utl::report "GRT incremental..."
@@ -111,7 +129,7 @@ if {[info exists ::env(WSH_STOP_AFTER_GRT)] && $::env(WSH_STOP_AFTER_GRT)} {
     utl::report "WSH_STOP_AFTER_GRT: trial layout done"
     exit
 }
-
+}
 
 utl::report "###############################################################################"
 utl::report "# 04-02: Detailed Route"
@@ -119,7 +137,7 @@ utl::report "###################################################################
 
 # Repair antennas (requires LEF cell with class 'CORE ANTENNACELL')
 # ratio_margin: 30% safety margin on antenna ratios
-repair_antennas -ratio_margin 30 -iterations 5
+repair_antennas -ratio_margin 30 -iterations 5 -allow_congestion
 
 utl::report "Detailed route"
 set_thread_count 8

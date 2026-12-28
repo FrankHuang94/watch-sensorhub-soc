@@ -215,7 +215,7 @@ fill_metal() {
 
 
 gap_fill() {
-    run_cmd "echo [INFO][KLayout] Gap-filling Metal1-4 (WSH-1, STATUS B2)"
+    run_cmd "echo [INFO][KLayout] Gap-filling Metal1-4"
     run_cmd "python3 scripts/gap_fill.py out/${PROJ_NAME}.filled.gds.gz out/${PROJ_NAME}.gapfilled.gds.gz"
 }
 

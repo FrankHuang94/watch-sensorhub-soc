@@ -10,6 +10,21 @@ without a JTAG host, uses 3-4 times its power target, and is not guaranteed at 5
 part. "Tape-out ready" in the release name means *ready for a learning tape-out*, not for volume.
 Nothing here has been fabricated.
 
+## Update: v2.0 (Phase 13)
+
+Everything below describes **v1.0**. **v2.0** closes the gaps that mattered most ([details](14-ihp-v2-signoff.md)).
+
+| Gap | v1.0 | v2.0 |
+|---|---|---|
+| G1 slow corner | about 31 MHz | **closed**: 50 MHz, +0.53 ns |
+| G2 power (idle / sensing / listening) | 5.97 / 8.09 / 9.25 mW | **closed**: 1.07 / 1.07 / 1.66 mW |
+| G3 stand-alone boot | none | **closed**: boots from SPI flash, also after a watchdog reset |
+| Antenna rule at every manufacturing step | 192 nets over | **closed**: 0 nets |
+| Gates match the RTL (G6) | 3 firmware tests on routed gates | 18 tests; still no formal comparison |
+| G4, G5, G7, G8, on-chip variation, noise, electromigration | open | **still open** |
+
+Bring-up of v2.0: tie gpio31 low for steps 2 to 9 (wait for the debugger), keep JTAG at or below 25 MHz, and finish by booting from flash with gpio31 high.
+
 ## What ships
 
 GitHub Release `v1.0-ihp-tapeout-ready`, built by `scripts/package_release.sh`. The owner publishes it by hand, because
@@ -55,7 +70,8 @@ missing. **Out of scope** = excluded in the spec (§12). G-numbers refer to the 
 
 | Item | Status | Evidence |
 |---|---|---|
-| Routing complete | Done | 0 violations, 0 antenna violations |
+| Routing complete | Done | 0 violations |
+| Antenna rule | Partial | 0 markers in IHP's open deck, which looks at the finished chip. Checked per manufacturing step (added 2026-12-27): 192 nets above the limit of 200, worst 629. Fixed in v2.0 (ADR 0017) |
 | Full DRC on the released GDS | Done | 0 required-rule markers in 33 tables; 873 recommended-rule markers in Croc's pad ring, waived |
 | LVS on the released GDS | Done | netlists match, 0 errors (171,184 transistors); fill and seal ring included. SRAM and pad instances are left out on both sides (trusted foundry cells) |
 | Fill and seal ring left the chip untouched | Done | `scripts/gds_diff.py`: all 501 cells identical, seal ring touches nothing; fill spacing is covered by DRC |
@@ -110,7 +126,7 @@ missing. **Out of scope** = excluded in the spec (§12). G-numbers refer to the 
 | G7 | Foundry steps | a shuttle needs them | own JTAG ID, chip label, foundry DRC, submission | days, plus the seat |
 | G8 | Abstract sensors | real parts have start-up sequences, FIFOs and errata | firmware drivers for chosen parts; board test | firmware |
 
-G1, G2 and G3 all change the RTL, so one **second layout run** should carry all three.
+G1, G2 and G3 were fixed together in v2.0.
 
 ## Final numbers against the Croc baseline
 
@@ -163,20 +179,17 @@ to be written.
 - **Layout costs power.** The idle scenario rose from 4.80 mW on the synthesized netlist to 5.97 mW routed: the
   clock tree and wires that Phase 6 had to leave out.
 - **A placement-stage timing model had a hole.** Setting a wire's capacitance per layer in OpenROAD also zeroes its
-  resistance on that layer, so timing repair after global routing saw wires that were too fast. The final numbers are safe (they
-  use extraction), but `init_tech.tcl` should set both before the next layout. We left it unchanged so the
-  release can be reproduced from its tag.
+  resistance, so timing repair saw wires that were too fast. The final numbers use extraction and are safe; fixed in Phase 12.
 
 ## What a real tape-out would still require
 
-1. **A second layout** with G1-G3 fixed, then every check here again.
+1. **A second layout** with G1-G3 fixed: done, v2.0.
 2. **Commercial-grade sign-off**: slow, typical and fast corners with on-chip variation, noise, electromigration
    and dynamic IR drop, and the foundry's DRC and LVS decks.
 3. **Test**: scan chains, SRAM self-test, and test time budgeted per part.
-4. **Agreements**: the foundry's process documents, a shuttle seat (many customers share one mask set) and export and IP checks. Every block here is
-   open source, but each licence must be listed.
+4. **Agreements**: the foundry's process documents, a shuttle seat (many customers share one mask set) and export and IP checks.
 5. **Package and board**: bonding review, package drawing, evaluation board, and bring-up firmware *before* the
-   chips arrive. Fabrication takes months; that is when the board gets built.
+   chips arrive.
 6. **People**: someone other than the designer reviews this checklist.
 
 ## Questions an engineering leader would ask
@@ -189,9 +202,5 @@ which LVS treats as trusted foundry parts, or the supply connections to them. Th
 precedent: Croc's MLEM chip, taped out in this process family in 2024, worked. It used an older version of these scripts and other
 standard cells, so it lowers the risk rather than removing it.
 
-**Why release with known gaps?** Because each is measured, ranked and has a price. An undisclosed gap is what
-kills projects. In diligence on a chip company, ask for this table: a team that says "everything passed" either has not looked or is
+**Why release with known gaps?** Because each is measured, ranked and has a price. In diligence on a chip company, ask for this table: a team that says "everything passed" either has not looked or is
 not telling.
-
-**What would the second spin buy?** On Phase 6's estimates clock gating removes about 5 mW of clocking that does no work. A register
-stage costs one cycle per sensor-hub access and little area. Neither needs a bigger die: the core is 58 % full.
