@@ -18,7 +18,7 @@ The repository is also a record of learning chip design: every phase has a plain
 
 **Download the chip** (GDS, netlist, constraints, reports): `v2.0-ihp-tapeout-ready` on the
 [releases page](https://github.com/FrankHuang94/watch-sensorhub-soc/releases), once published ([release notes](docs/release-notes-v2.0.md);
-[v1.0](docs/release-notes-v1.0.md), [v1.1 for GF180](docs/release-notes-v1.1.md)).
+[v2.1 for GF180](docs/release-notes-v2.1.md); first versions: [v1.0](docs/release-notes-v1.0.md), [v1.1 for GF180](docs/release-notes-v1.1.md)).
 
 ## How it works
 
@@ -61,13 +61,14 @@ Accuracy is measured on synthetic motion, pulse and audio signals, not on people
 ### The same chip on a second process
 
 The design is also laid out for GlobalFoundries' open 180 nm process, in the size of a wafer.space shuttle slot. Only three small technology
-files differ. It is the affordable way to get real silicon, not a better chip ([write-up](docs/09-gf180-port.md)).
+files differ. It is the affordable way to get real silicon, not a better chip (write-ups: [first port](docs/09-gf180-port.md), [v2](docs/15-gf180-v2.md)).
 
-| | IHP 130 nm (v1.0) | GF180 (v1.1) |
+| | IHP 130 nm (v2.0) | GF180 (v2.1) |
 |---|---|---|
 | Die | 2.0 × 2.0 mm | 3.93 × 5.12 mm (fixed slot size) |
-| Clock | 50 MHz at the typical corner | 10 MHz at every corner |
-| Power after layout: idle / sensing / listening | 5.97 / 8.09 / 9.25 mW | 24.4 / 33.2 / 37.3 mW |
+| Clock | 50 MHz at slow, typical and fast corners | 10 MHz at all nine corners |
+| Power after layout: idle / sensing / listening | 1.07 / 1.07 / 1.66 mW | 5.73 / 5.75 / 7.53 mW |
+| Starts by itself from flash (demo program) | yes, 30 ms | yes, about 149 ms |
 | Design rules / layout versus schematic | clean / match | clean / match (cell level) |
 
 ## Reproduce it
@@ -121,6 +122,7 @@ Each write-up explains what was built, the trade-offs with numbers, what broke, 
 | [12](docs/12-clock-gating.md) | v2: stopping the clocks of idle blocks |
 | [13](docs/13-slow-corner.md) | v2: 50 MHz for the slowest chips too |
 | [14](docs/14-ihp-v2-signoff.md) | v2: the final layout and its sign-off |
+| [15](docs/15-gf180-v2.md) | v2 on GlobalFoundries 180 nm |
 
 Reference: [register map](docs/regmap.md) · [verification plan](docs/verification-plan.md) ·
 [decision records](docs/adr) · [project status](docs/STATUS.md) · [Croc's own README](docs/croc-README.md)
