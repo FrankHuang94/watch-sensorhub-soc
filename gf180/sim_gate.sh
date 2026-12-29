@@ -5,7 +5,7 @@
 #
 # Firmware on the GF180 chip netlist, driven through its pads: the synthesized flat netlist or the
 # one written after routing (every buffer, hold and clock-tree cell included). Functional, no delays.
-# Usage: gf180/sim_gate.sh <netlist.v> <tag> <test> [test ...]     e.g. test = wsh/test_wsh_se
+# Usage: gf180/sim_gate.sh <netlist.v> <tag> all | <test name> ...   (names: scripts/routed_tests.sh)
 #        SAIF=1 builds with switching-activity tracing (gf180/power.sh). BUILD=0 reuses the binary. Tests run in parallel, JOBS at a time (default 4).
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -51,10 +51,20 @@ PY
      --x-assign fast --x-initial fast -O3 --top tb_croc_soc --Mdir "$OUT/obj" -f "$OUT/sim.f") > "$OUT/build.log" 2>&1 ||
      { echo "build failed: $OUT/build.log"; grep -E "%Error|error:" "$OUT/build.log" | head -5; exit 1; }
 fi
+source scripts/routed_tests.sh   # table of tests (shared with the IHP chip), flash images
 run() {
-  local n; n=$(basename "$1"); local t0=$SECONDS
-  (cd "$ROOTDIR/verilator" && timeout 7200 "$OUT/obj/Vtb_croc_soc" +binary=../sw/bin/$1.hex +nowave $([[ $n == test_gpio ]] && echo +gpio_loopback) $([[ $n == test_wsh_wdt ]] && echo +wdt_bite)) > "$OUT/$n.log" 2>&1
-  if grep -q "Simulation finished: SUCCESS" "$OUT/$n.log"; then echo "$n PASS $((SECONDS - t0)) s"; else echo "$n FAIL $OUT/$n.log"; return 1; fi
+  local n p extra t0=$SECONDS
+  IFS='|' read -r n p extra <<< "$1"
+  # shellcheck disable=SC2086  # extra is a list of options
+  (cd "$ROOTDIR/verilator" && timeout 7200 "$OUT/obj/Vtb_croc_soc" +binary=../sw/bin/$p.hex +nowave $extra) > "$OUT/$n.log" 2>&1
+  if grep -q "Simulation finished: SUCCESS" "$OUT/$n.log" && ! grep -qE "FAIL|\[(TB|FLASH)\] (SPI|selected|unknown)" "$OUT/$n.log"; then
+    echo "$n: PASS ($((SECONDS - t0)) s)"
+  else
+    echo "$n: FAIL ($(grep -E 'FAIL|Error|fatal' "$OUT/$n.log" | head -1))"; return 1
+  fi
 }
 export -f run; export OUT ROOTDIR=$PWD
-[[ $# == 0 ]] || printf '%s\n' "$@" | xargs -P "${JOBS:-4}" -I{} bash -c 'run {}'
+[[ ${1:-} == all ]] && set -- $(table | cut -d'|' -f1)
+[[ $# == 0 ]] && exit 0
+for t in "$@"; do table | grep "^$t|" || { echo "unknown test $t" >&2; exit 2; }; done |
+  xargs -d '\n' -P "${JOBS:-4}" -I{} bash -c 'run "$1"' _ {}

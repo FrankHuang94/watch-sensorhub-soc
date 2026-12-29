@@ -3,13 +3,13 @@
 # Licensed under the Apache License, Version 2.0, see LICENSE for details.
 # SPDX-License-Identifier: Apache-2.0
 #
-# Collect the GF180 release assets in build/gf180/release/ (nothing is uploaded). Refuses unless
+# Collect the GF180 release assets in build/gf180/release_<version>/ (nothing is uploaded). Refuses unless
 # gf180/signoff.sh passed on this very run and GDS (filled and sealed; the file wafer.space's precheck read).
-# Usage: gf180/package_release.sh <layout run tag> [version]      default v1.1
+# Usage: gf180/package_release.sh <layout run tag> [version]      default v2.1
 set -euo pipefail
 cd "$(dirname "$0")/.."
-RUN=build/gf180/ll/runs/${1:?run tag}; V=${2:-v1.1}
-N=wsh1_gf180_$V OUT=build/gf180/release SO=build/gf180/signoff F=$RUN/final
+RUN=build/gf180/ll/runs/${1:?run tag}; V=${2:-v2.1}
+N=wsh1_gf180_$V OUT=build/gf180/release_$V SO=build/gf180/signoff F=$RUN/final
 G=/foss/tools/gf180
 gds=$F/gds/croc_chip.gds
 grep -q "$(sha256sum < "$gds" | cut -d' ' -f1)" $SO/gds.sha256 || { echo "signoff.sh ran on another GDS"; exit 1; }

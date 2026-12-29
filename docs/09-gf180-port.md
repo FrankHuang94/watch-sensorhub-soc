@@ -1,5 +1,7 @@
 # 09 — Porting WSH-1 to GlobalFoundries 180 nm
 
+> This is the first GF180 version (v1.1). The second one, which starts by itself and uses a quarter of the idle power, is in [15](15-gf180-v2.md).
+
 Phases 0–8 took WSH-1 to a finished layout on IHP's 130 nm process. This phase takes the **same design**, unchanged,
 to a second foundry process: GlobalFoundries' open 180 nm technology (`gf180mcuD`), sized for a slot on a wafer.space
 run. A **port** asks which parts of a chip belong to the design and which to the factory. Here the design was
