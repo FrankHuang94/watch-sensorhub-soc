@@ -1,9 +1,9 @@
 # WSH-1 status
 
-_Last updated: 2026-12-28, Phase 14 session (PR #17, Phase 13, merged by the owner's order)._
+_Last updated: 2026-12-29 (PR #18, Phase 14, merged by the owner's order; D34 and D35 answered)._
 
 ## Current phase
-**Phase 14 (GF180 layout of v2, release v2.1): all criteria PASS, PR open.** Branch `phase14-gf180-v2-layout`.
+**Phase 14 (GF180 layout of v2, release v2.1): done, all criteria PASS, merged (PR #18, `41b732f`).**
 10 MHz at all 9 corners with extracted wires (worst setup +2.85 ns, hold +0.29 ns), 5.73 / 5.75 / 7.53 mW after layout (v1.1: 24.4 / 33.2 / 37.3), 18 of 18 firmware tests on the routed gates, boot from flash included.
 This is the last phase of the v2 plan. None of the releases is published yet (B4-B7, owner actions).
 
@@ -80,7 +80,7 @@ This is the last phase of the v2 plan. None of the releases is published yet (B4
   writes one folder per version; phase doc `docs/15-gf180-v2.md`, notes `docs/release-notes-v2.1.md`. No RTL changed. Found: the memory clock runs in sleep, 1.6 mW on GF180 (D35).
 
 ## Next
-Owner merges the Phase 14 PR, publishes the releases (B4-B7) and decides D34 and D35. The v2 plan has no further phase.
+Owner publishes the four releases (B4-B7). The v2 plan has no further phase; before a real GF180 order, reopen D35.
  To rebuild v1.0 see `docs/08-tapeout-readiness.md`; to rebuild v2.1 (or v1.1 from commit `06216de`): `scripts/setup_gf180.sh`,
 `gf180/run_synthesis.sh`, `gf180/run_layout.sh <tag> --skip Magic.DRC` (≈ 4 h), `gf180/signoff.sh <tag>` (≈ 4.5 h), `gf180/sim_gate.sh`, `gf180/power.sh <tag>`,
 `gf180/package_release.sh <tag>`. Run the design-rule checks with nothing else on the machine (up to 5.6 GB per worker).
@@ -98,7 +98,7 @@ checksums may then differ, so repeat the sign-off.
 **B6: the v2.0 release is not published (open, owner action),** for the same reason as B4. Tag `v2.0-ihp-tapeout-ready` on commit `387992a` (the Phase 13 merge), text `docs/release-notes-v2.0.md`,
 files from `scripts/package_release.sh v2.0` (sent to the owner on 2026-12-27; checksums in the notes).
 
-**B7: the v2.1 GF180 release is not published (open, owner action),** for the same reason as B4. Tag `v2.1-gf180-tapeout-ready` on `main` after the Phase 14 PR is merged, text `docs/release-notes-v2.1.md`,
+**B7: the v2.1 GF180 release is not published (open, owner action),** for the same reason as B4. Tag `v2.1-gf180-tapeout-ready` on commit `41b732f` (the Phase 14 merge), text `docs/release-notes-v2.1.md`,
 files from `gf180/package_release.sh g1 v2.1` (sent to the owner on 2026-12-28; checksums in the notes).
 
 **B1 (routing hotspot): resolved 2026-12-19** by pin-access padding (ADR 0011 item 9); detailed routing 0 violations.
@@ -145,8 +145,8 @@ OOM-killed and are not yet run.
 | D31 | One clock gate for the bus and everything behind it (debug module, boot ROM, registers), not separate gates as planned; UART, GPIO and Croc's timer keep running in sleep unless firmware clears `PERIPH_EN`; `mcycle` stops while the CPU sleeps | ADR 0015 |
 | D32 | Phase 12 choices: 50 MHz kept (D28's slower clock is not needed); JTAG timed at 25 MHz instead of 40; debug crossing allowance 6 ns instead of 3; peripheral and sensor-hub accesses take one cycle more, so the C interrupt handler starts 65 cycles after an event instead of 54 | ADR 0016 | product behaviour, constraints |
 | D33 | Booting from flash takes 29.7 ms for the 3.9 KB demo, not 15.8: Phase 12's bus register also slows down fetches from the boot ROM. Kept, because the 50 ms target holds (up to about 6.9 KB) and a fix needs new proofs and a new layout | ADR 0016 | boot time vs schedule |
-| D34 | v2.0 sign-off: hold and antennas repaired on the finished layout instead of a new layout run (28 buffers, 611 diodes); hold margin +0.026 ns at the fast corner accepted; the released file therefore needs three commands to rebuild, not one | ADR 0017 | sign-off method, margin |
-| D35 | The memory clock keeps running while the chip sleeps: about 1.6 of 5.73 mW idle on GF180 (32 memory blocks), little on IHP (2 blocks). Gating it changes the shared RTL and needs a proof, a regression and new layouts. Proposal: do it only before a real GF180 order | `docs/15-gf180-v2.md` | power vs another layout round |
+| D34 | **Accepted by the owner 2026-12-29.** v2.0 sign-off: hold and antennas repaired on the finished layout instead of a new layout run (28 buffers, 611 diodes); hold margin +0.026 ns at the fast corner accepted; the released file therefore needs three commands to rebuild, not one | ADR 0017 | sign-off method, margin |
+| D35 | **Accepted by the owner 2026-12-29: leave it as is, reopen before a real GF180 order.** The memory clock keeps running while the chip sleeps: about 1.6 of 5.73 mW idle on GF180 (32 memory blocks), little on IHP (2 blocks). Gating it changes the shared RTL and needs a proof, a regression and new layouts. Do it only before a real GF180 order | `docs/15-gf180-v2.md` | power vs another layout round |
 | D12 | CI runs quick cocotb suites + one SoC test (< 10 min); full suites, hub demo and Croc tests only in `scripts/regress.sh` | ADR 0009 item 6 | CI scope |
 | D10 | VAD ring: configuration latched when RING_EN goes 0→1; overflow drops one word (+BUS_ERR) and keeps running, a bus error stops the ring; partial word discarded on stop; firmware stops the ring before gating `clk_vad` | ADR 0008 items 4, 6, 7 | bus-master policy |
 
@@ -195,7 +195,7 @@ OOM-killed and are not yet run.
 | 9 (cont.) | 11 | Clock gating with unbounded proofs; found: SPI select stuck when switched off mid-transfer, power window that missed two of three sensor reads |
 | 9 (2026-12-26) | 12 | PR #15 merged; slow corner −11.4 → +0.80 ns in a trial layout: three corners in the flow, faster gates for CPU and bus, bus register stage, signal engine split |
 | 10 (2026-12-26 to 27) | 13 | PR #16 merged; final v2 layout: three corners, power and firmware pass; found and repaired 254 antenna nets that IHP's open deck does not see (v1.0 has 192) |
-| 10 (2026-12-28) | 14 | PR #17 merged; GF180 layout of v2 in one run, all sign-off checks incl. wafer.space's precheck PASS; v2.1 packaged; PR opened |
+| 10 (2026-12-28) | 14 | PR #17 merged; GF180 layout of v2 in one run, all sign-off checks incl. wafer.space's precheck PASS; v2.1 packaged; PR #18 merged; owner accepted D34 and D35 (2026-12-29) |
 
 ## Phase 2 test status
 | Check | Result |
